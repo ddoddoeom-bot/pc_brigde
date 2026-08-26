@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/PcBridge.Client/PcBridge.Client.csproj" />
+    <Project Path="src/PcBridge.Core/PcBridge.Core.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/PcBridge.Client.Tests/PcBridge.Client.Tests.csproj" />
+    <Project Path="tests/PcBridge.Core.Tests/PcBridge.Core.Tests.csproj" />
+  </Folder>
+</Solution>

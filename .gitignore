@@ -1,0 +1,10 @@
+**/bin/
+**/obj/
+artifacts/
+.e2e/
+**/.pcbridge/
+**/다운로드/
+src/PcBridge.Server/data/
+*.user
+*.suo
+*.log

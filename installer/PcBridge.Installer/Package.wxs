@@ -1,0 +1,93 @@
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package Name="PC Bridge"
+           Manufacturer="PC Bridge"
+           Version="1.0.1"
+           UpgradeCode="93561B30-5A5D-4F0D-899E-D2B4241DC73E"
+           Scope="perUser"
+           Compressed="yes">
+    <MajorUpgrade DowngradeErrorMessage="이미 더 높은 버전의 PC Bridge가 설치되어 있습니다." />
+    <MediaTemplate EmbedCab="yes" />
+    <Icon Id="PcBridgeProductIcon" SourceFile="$(var.IconPath)" />
+    <Property Id="ARPPRODUCTICON" Value="PcBridgeProductIcon" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="LocalProgramsFolder" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="PCBridge">
+          <Directory Id="P2P_ASSETS_FOLDER" Name="P2pAssets" />
+        </Directory>
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder">
+      <Directory Id="ApplicationProgramsFolder" Name="PC Bridge" />
+    </StandardDirectory>
+    <StandardDirectory Id="DesktopFolder" />
+
+    <Feature Id="MainFeature" Title="PC Bridge" Level="1">
+      <ComponentRef Id="MainExecutableComponent" />
+      <ComponentRef Id="WebViewCoreDocumentationComponent" />
+      <ComponentRef Id="WebViewFormsDocumentationComponent" />
+      <ComponentRef Id="WebViewWpfDocumentationComponent" />
+      <ComponentRef Id="UserManualComponent" />
+      <ComponentRef Id="P2pEngineComponent" />
+      <ComponentRef Id="PeerJsComponent" />
+      <ComponentRef Id="PeerJsLicenseComponent" />
+    </Feature>
+
+    <Component Id="MainExecutableComponent" Directory="INSTALLFOLDER" Guid="69DED3FE-DDEE-4F36-9E2F-059DF358A9B5">
+      <File Id="MainExecutable" Source="$(var.PublishDir)\PCBridge.exe">
+        <Shortcut Id="StartMenuShortcut"
+                  Directory="ApplicationProgramsFolder"
+                  Name="PC Bridge"
+                  Description="내 PC끼리 파일 보내기"
+                  WorkingDirectory="INSTALLFOLDER" />
+        <Shortcut Id="DesktopShortcut"
+                  Directory="DesktopFolder"
+                  Name="PC Bridge"
+                  Description="내 PC끼리 파일 보내기"
+                  WorkingDirectory="INSTALLFOLDER" />
+      </File>
+      <RegistryValue Root="HKCU" Key="Software\PCBridge\Installer" Name="MainExecutable"
+                     Type="integer" Value="1" KeyPath="yes" />
+      <RemoveFolder Id="RemoveApplicationProgramsFolder" Directory="ApplicationProgramsFolder" On="uninstall" />
+      <RemoveFolder Id="RemoveP2pAssetsFolder" Directory="P2P_ASSETS_FOLDER" On="uninstall" />
+      <RemoveFolder Id="RemoveInstallFolder" Directory="INSTALLFOLDER" On="uninstall" />
+      <RemoveFolder Id="RemoveLocalProgramsFolder" Directory="LocalProgramsFolder" On="uninstall" />
+    </Component>
+
+    <Component Id="WebViewCoreDocumentationComponent" Directory="INSTALLFOLDER" Guid="354E5F13-217D-47E6-8253-0A251C1CDFF3">
+      <File Source="$(var.PublishDir)\Microsoft.Web.WebView2.Core.xml" />
+      <RegistryValue Root="HKCU" Key="Software\PCBridge\Installer" Name="WebViewCoreDocumentation"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <Component Id="WebViewFormsDocumentationComponent" Directory="INSTALLFOLDER" Guid="1FA9D77C-DE7C-4FFE-8F87-A1BF8C8EBD1F">
+      <File Source="$(var.PublishDir)\Microsoft.Web.WebView2.WinForms.xml" />
+      <RegistryValue Root="HKCU" Key="Software\PCBridge\Installer" Name="WebViewFormsDocumentation"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <Component Id="WebViewWpfDocumentationComponent" Directory="INSTALLFOLDER" Guid="1A04010B-B3F2-49BF-BCCD-E9835B0DC044">
+      <File Source="$(var.PublishDir)\Microsoft.Web.WebView2.Wpf.xml" />
+      <RegistryValue Root="HKCU" Key="Software\PCBridge\Installer" Name="WebViewWpfDocumentation"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <Component Id="UserManualComponent" Directory="INSTALLFOLDER" Guid="CB51AF7A-EEE4-4C51-9804-E3477A38E687">
+      <File Source="$(var.PublishDir)\사용설명서.md" />
+      <RegistryValue Root="HKCU" Key="Software\PCBridge\Installer" Name="UserManual"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <Component Id="P2pEngineComponent" Directory="P2P_ASSETS_FOLDER" Guid="16B6136F-2119-4082-A706-6EFB5A484332">
+      <File Source="$(var.PublishDir)\P2pAssets\engine.html" />
+      <RegistryValue Root="HKCU" Key="Software\PCBridge\Installer" Name="P2pEngine"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <Component Id="PeerJsComponent" Directory="P2P_ASSETS_FOLDER" Guid="CDCF4FF6-4F90-43BE-9823-DA50AA9F35F7">
+      <File Source="$(var.PublishDir)\P2pAssets\peerjs.min.js" />
+      <RegistryValue Root="HKCU" Key="Software\PCBridge\Installer" Name="PeerJs"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+    <Component Id="PeerJsLicenseComponent" Directory="P2P_ASSETS_FOLDER" Guid="4C50C297-09F4-43BD-A540-96A0FDE54EA3">
+      <File Source="$(var.PublishDir)\P2pAssets\PEERJS-LICENSE.txt" />
+      <RegistryValue Root="HKCU" Key="Software\PCBridge\Installer" Name="PeerJsLicense"
+                     Type="integer" Value="1" KeyPath="yes" />
+    </Component>
+  </Package>
+</Wix>

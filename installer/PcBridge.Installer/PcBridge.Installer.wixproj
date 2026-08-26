@@ -1,0 +1,12 @@
+<Project Sdk="WixToolset.Sdk/5.0.2">
+  <PropertyGroup>
+    <OutputType>Package</OutputType>
+    <InstallerPlatform>x64</InstallerPlatform>
+    <OutputName>PCBridge-Setup</OutputName>
+    <IconPath Condition="'$(IconPath)' == ''">$(MSBuildThisFileDirectory)..\..\src\PcBridge.Client\Assets\PCBridge.ico</IconPath>
+    <DefineConstants>PublishDir=$(PublishDir);IconPath=$(IconPath)</DefineConstants>
+    <SuppressPdbOutput>true</SuppressPdbOutput>
+    <!-- The package is fixed to per-user scope, so ICE91's per-machine warning is not applicable. -->
+    <SuppressIces>ICE91</SuppressIces>
+  </PropertyGroup>
+</Project>

@@ -1,0 +1,280 @@
+using System.Xml.Linq;
+
+namespace PcBridge.Client.Tests;
+
+public sealed class MainWindowLayoutTests
+{
+    [Fact]
+    public void Main_window_uses_responsive_content_and_connection_space_language()
+    {
+        var source = File.ReadAllText(FindSourceFile());
+        var document = XDocument.Parse(source);
+
+        Assert.DoesNotContain(document.Descendants().Attributes("Width"), attribute =>
+            attribute.Value is "390" or "930");
+        Assert.DoesNotContain("USB 잠금", source, StringComparison.Ordinal);
+        Assert.Contains("이 PC 등록", source, StringComparison.Ordinal);
+        Assert.Contains("내 연결 공간", source, StringComparison.Ordinal);
+        Assert.Contains("참여 중인 연결 공간", source, StringComparison.Ordinal);
+        Assert.Contains("게스트 초대 코드 만들기", source, StringComparison.Ordinal);
+        Assert.Contains("연결 공간 참여", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Main_window_uses_the_approved_fixed_size_and_shows_bundle_and_feedback_context()
+    {
+        var source = File.ReadAllText(FindSourceFile());
+        var window = XDocument.Parse(source).Root ?? throw new InvalidDataException("Window root is missing.");
+
+        Assert.Equal("1045", window.Attribute("Width")?.Value);
+        Assert.Equal("849", window.Attribute("Height")?.Value);
+        Assert.Equal("1045", window.Attribute("MinWidth")?.Value);
+        Assert.Equal("849", window.Attribute("MinHeight")?.Value);
+        Assert.Equal("1045", window.Attribute("MaxWidth")?.Value);
+        Assert.Equal("849", window.Attribute("MaxHeight")?.Value);
+        Assert.Equal("NoResize", window.Attribute("ResizeMode")?.Value);
+        Assert.DoesNotContain("최대화 또는 복원", source, StringComparison.Ordinal);
+        Assert.Contains("BundleSummaryText", source, StringComparison.Ordinal);
+        Assert.Contains("개발자 피드백", source, StringComparison.Ordinal);
+        Assert.Contains("ddoddoeom@gmail.com", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Transfer_progress_bindings_are_explicitly_one_way()
+    {
+        var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
+        var progressBindings = document
+            .Descendants()
+            .Where(element => element.Name.LocalName == "ProgressBar")
+            .Select(element => element.Attribute("Value")?.Value)
+            .Where(value => value?.Contains("Binding Percent", StringComparison.Ordinal) == true)
+            .Cast<string>()
+            .ToArray();
+
+        Assert.NotEmpty(progressBindings);
+        Assert.All(progressBindings, binding =>
+            Assert.Contains("Mode=OneWay", binding, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Portable_icons_use_a_windows_10_compatible_fallback_font_resource()
+    {
+        var window = XDocument.Parse(File.ReadAllText(FindSourceFile()));
+        var theme = XDocument.Parse(File.ReadAllText(FindThemeSourceFile()));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+        var iconFont = theme
+            .Descendants()
+            .Single(element =>
+                element.Name.LocalName == "FontFamily" &&
+                element.Attribute(xaml + "Key")?.Value == "IconFontFamily")
+            .Value;
+
+        Assert.Contains("Segoe MDL2 Assets", iconFont, StringComparison.Ordinal);
+        Assert.DoesNotContain(window.Descendants().Attributes("FontFamily"), attribute =>
+            string.Equals(attribute.Value, "Segoe Fluent Icons", StringComparison.Ordinal));
+        Assert.Contains(window.Descendants().Attributes("FontFamily"), attribute =>
+            attribute.Value.Contains("IconFontFamily", StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public void Settings_contains_one_accessible_five_by_two_theme_swatch_picker()
+    {
+        var source = File.ReadAllText(FindSourceFile());
+        var document = XDocument.Parse(source);
+        var theme = XDocument.Parse(File.ReadAllText(FindThemeSourceFile()));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var picker = document.Descendants().Single(element =>
+            element.Attribute("AutomationProperties.AutomationId")?.Value == "ThemeColorPicker");
+        var swatchStyle = theme.Descendants().Single(element =>
+            element.Name.LocalName == "Style" &&
+            element.Attribute(xaml + "Key")?.Value == "ThemeSwatchRadioButton");
+
+        Assert.Equal("{Binding ThemeOptions}", picker.Attribute("ItemsSource")?.Value);
+        var radio = Assert.Single(picker.Descendants().Where(element => element.Name.LocalName == "RadioButton"));
+        Assert.Contains("DisplayName", radio.Attribute("Content")?.Value, StringComparison.Ordinal);
+        Assert.Contains(picker.Descendants(), element =>
+            element.Name.LocalName == "UniformGrid" &&
+            element.Attribute("Columns")?.Value == "5" &&
+            element.Attribute("Rows")?.Value == "2");
+        Assert.Contains(swatchStyle.Descendants(), element =>
+            element.Name.LocalName == "Ellipse" &&
+            element.Attribute(xaml + "Name")?.Value == "Swatch" &&
+            double.Parse(element.Attribute("Width")?.Value ?? "999") <= 24);
+        Assert.Contains(swatchStyle.Elements(), element =>
+            element.Name.LocalName == "Setter" &&
+            element.Attribute("Property")?.Value == "MinHeight" &&
+            double.Parse(element.Attribute("Value")?.Value ?? "999") <= 40);
+        Assert.Contains("테마 컬러", source, StringComparison.Ordinal);
+        Assert.Contains("SelectThemeCommand", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("ColorDialog", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Quick_send_uses_multi_select_cards_and_explicit_bulk_actions()
+    {
+        var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
+        var deviceList = document.Descendants().Single(element =>
+            element.Attribute("AutomationProperties.AutomationId")?.Value == "QuickSendDeviceList");
+
+        var checkBox = Assert.Single(deviceList.Descendants().Where(element => element.Name.LocalName == "CheckBox"));
+        Assert.Contains("IsSelected", checkBox.Attribute("IsChecked")?.Value, StringComparison.Ordinal);
+        Assert.Contains("CanSelect", checkBox.Attribute("IsEnabled")?.Value, StringComparison.Ordinal);
+        Assert.Null(checkBox.Attribute("GroupName"));
+        Assert.DoesNotContain(deviceList.Descendants(), element => element.Name.LocalName == "RadioButton");
+        Assert.Empty(deviceList.Descendants().Where(element => element.Name.LocalName == "ToggleButton"));
+        Assert.DoesNotContain(deviceList.Descendants().Attributes(), attribute =>
+            attribute.Value.Contains("SelectedRelation.SpaceName", StringComparison.Ordinal));
+
+        Assert.Contains(document.Descendants(), element =>
+            element.Name.LocalName == "Button" &&
+            element.Attribute("Content")?.Value == "전체 선택" &&
+            element.Attribute("Command")?.Value?.Contains("SelectAllDestinationsCommand", StringComparison.Ordinal) == true);
+        Assert.Contains(document.Descendants(), element =>
+            element.Name.LocalName == "Button" &&
+            element.Attribute("Content")?.Value == "전체 해제" &&
+            element.Attribute("Command")?.Value?.Contains("ClearDestinationSelectionCommand", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public void Sidebar_selection_uses_a_real_four_sided_border_inside_the_tab_bounds()
+    {
+        var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var style = document.Descendants().Single(element =>
+            element.Name.LocalName == "Style" &&
+            element.Attribute(xaml + "Key")?.Value == "SidebarTabItemStyle");
+        var tabOutline = style.Descendants().Single(element =>
+            element.Name.LocalName == "Border" &&
+            element.Attribute(xaml + "Name")?.Value == "TabOutline");
+        var selectedTrigger = style.Descendants().Single(element =>
+            element.Name.LocalName == "Trigger" &&
+            element.Attribute("Property")?.Value == "IsSelected");
+        var focusTrigger = style.Descendants().Single(element =>
+            element.Name.LocalName == "Trigger" &&
+            element.Attribute("Property")?.Value == "IsKeyboardFocused");
+
+        Assert.Contains(style.Elements(), element =>
+            element.Name.LocalName == "Setter" &&
+            element.Attribute("Property")?.Value == "FocusVisualStyle" &&
+            element.Attribute("Value")?.Value == "{x:Null}");
+        Assert.Equal("2,5,2,5", tabOutline.Attribute("Margin")?.Value);
+        Assert.Equal("Transparent", tabOutline.Attribute("Background")?.Value);
+        Assert.Equal("Transparent", tabOutline.Attribute("BorderBrush")?.Value);
+        Assert.Equal("2", tabOutline.Attribute("BorderThickness")?.Value);
+        Assert.Equal("11,0", tabOutline.Attribute("Padding")?.Value);
+        Assert.DoesNotContain(style.Descendants(), element =>
+            element.Attribute(xaml + "Name")?.Value == "TabSurface");
+        Assert.Contains(selectedTrigger.Elements(), element =>
+            element.Attribute("TargetName")?.Value == "TabOutline" &&
+            element.Attribute("Property")?.Value == "BorderBrush" &&
+            element.Attribute("Value")?.Value?.Contains("AccentBrush", StringComparison.Ordinal) == true);
+        Assert.Contains(selectedTrigger.Elements(), element =>
+            element.Attribute("TargetName")?.Value == "TabOutline" &&
+            element.Attribute("Property")?.Value == "Background" &&
+            element.Attribute("Value")?.Value?.Contains("AccentSoftBrush", StringComparison.Ordinal) == true);
+        Assert.Contains(focusTrigger.Elements(), element =>
+            element.Attribute("TargetName")?.Value == "TabOutline" &&
+            element.Attribute("Property")?.Value == "BorderBrush" &&
+            element.Attribute("Value")?.Value?.Contains("AccentBrush", StringComparison.Ordinal) == true);
+    }
+
+    [Fact]
+    public void Header_actions_and_window_controls_own_high_contrast_pointer_states()
+    {
+        var theme = XDocument.Parse(File.ReadAllText(FindThemeSourceFile()));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+
+        var headerButton = FindStyle(theme, xaml, "HeaderButton");
+        var headerPressed = FindTrigger(headerButton, "IsPressed");
+        AssertTriggerSetsBrush(headerPressed, "Background", "HeaderBrush");
+        Assert.DoesNotContain(headerPressed.Descendants(), element =>
+            element.Name.LocalName == "Setter" && element.Attribute("Property")?.Value == "Opacity");
+
+        var windowControl = FindStyle(theme, xaml, "WindowControlButton");
+        Assert.Contains(windowControl.Descendants(), element => element.Name.LocalName == "ControlTemplate");
+        AssertTriggerSetsBrush(FindTrigger(windowControl, "IsMouseOver"), "Background", "HeaderControlHoverBrush");
+        AssertTriggerSetsBrush(FindTrigger(windowControl, "IsPressed"), "Background", "HeaderControlPressedBrush");
+        Assert.DoesNotContain(windowControl.Descendants(), element =>
+            element.Name.LocalName == "Setter" && element.Attribute("Property")?.Value == "Opacity");
+    }
+
+    [Fact]
+    public void Visible_window_copy_does_not_expose_direct_mode_wording()
+    {
+        var source = File.ReadAllText(FindSourceFile());
+
+        Assert.DoesNotContain("직접", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Mutable_action_buttons_bind_to_explicit_immediate_availability_state()
+    {
+        var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
+
+        AssertButtonAvailability(document, "내 연결 공간 만들기", "CanCreateOwnedSpace");
+        AssertButtonAvailability(document, "게스트 초대 코드 만들기", "CanCreatePairingRequest");
+        AssertButtonAvailability(document, "연결 공간 참여", "CanJoinPairing");
+        AssertButtonAvailability(document, "선택한 요청 승인", "HasSelectedPairing");
+
+        var incomingButtons = document.Descendants()
+            .Where(element => element.Name.LocalName == "Button" &&
+                element.Attribute("Command")?.Value?.Contains("TransferCommand", StringComparison.Ordinal) == true)
+            .ToArray();
+        Assert.Contains(incomingButtons, button =>
+            button.Attribute("Content")?.Value == "거절" &&
+            button.Attribute("IsEnabled")?.Value?.Contains("CanReject", StringComparison.Ordinal) == true);
+        Assert.Contains(incomingButtons, button =>
+            button.Attribute("Content")?.Value?.Contains("AcceptText", StringComparison.Ordinal) == true &&
+            button.Attribute("IsEnabled")?.Value?.Contains("CanAccept", StringComparison.Ordinal) == true);
+    }
+
+    private static void AssertButtonAvailability(XDocument document, string content, string propertyName)
+    {
+        var button = document.Descendants().Single(element =>
+            element.Name.LocalName == "Button" && element.Attribute("Content")?.Value == content);
+        Assert.Contains(propertyName, button.Attribute("IsEnabled")?.Value ?? string.Empty, StringComparison.Ordinal);
+    }
+
+    private static XElement FindStyle(XDocument document, XNamespace xaml, string key) =>
+        document.Descendants().Single(element =>
+            element.Name.LocalName == "Style" && element.Attribute(xaml + "Key")?.Value == key);
+
+    private static XElement FindTrigger(XElement style, string property) =>
+        style.Descendants().Single(element =>
+            element.Name.LocalName == "Trigger" && element.Attribute("Property")?.Value == property);
+
+    private static void AssertTriggerSetsBrush(XElement trigger, string property, string resourceKey)
+    {
+        Assert.Contains(trigger.Descendants(), element =>
+            element.Name.LocalName == "Setter" &&
+            element.Attribute("Property")?.Value == property &&
+            element.Attribute("Value")?.Value?.Contains(resourceKey, StringComparison.Ordinal) == true);
+    }
+
+    private static string FindSourceFile()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            var candidate = Path.Combine(directory.FullName, "src", "PcBridge.Client", "MainWindow.xaml");
+            if (File.Exists(candidate)) return candidate;
+            directory = directory.Parent;
+        }
+
+        throw new FileNotFoundException("MainWindow.xaml 원본을 찾을 수 없습니다.");
+    }
+
+    private static string FindThemeSourceFile()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            var candidate = Path.Combine(directory.FullName, "src", "PcBridge.Client", "Styles", "Theme.xaml");
+            if (File.Exists(candidate)) return candidate;
+            directory = directory.Parent;
+        }
+
+        throw new FileNotFoundException("Theme.xaml 원본을 찾을 수 없습니다.");
+    }
+}

@@ -1,0 +1,54 @@
+using PcBridge.Core.Transfer;
+
+namespace PcBridge.Core.Tests;
+
+public sealed class TransferMathTests : IDisposable
+{
+    private readonly string _root = Path.Combine(Path.GetTempPath(), "pcbridge-transfer-tests", Guid.NewGuid().ToString("N"));
+
+    [Fact]
+    public void RateEstimator_reports_speed_and_eta_after_two_real_samples()
+    {
+        var estimator = new TransferRateEstimator(200);
+        var started = new DateTimeOffset(2026, 8, 21, 8, 0, 0, TimeSpan.Zero);
+
+        estimator.AddSample(0, started);
+        var first = estimator.Snapshot;
+        estimator.AddSample(100, started.AddSeconds(10));
+        var second = estimator.Snapshot;
+
+        Assert.Null(first.Eta);
+        Assert.Equal(10, second.BytesPerSecond, precision: 2);
+        Assert.Equal(TimeSpan.FromSeconds(10), second.Eta);
+        Assert.Equal(50, second.Percent, precision: 2);
+    }
+
+    [Fact]
+    public void GetAvailablePath_never_silently_overwrites_an_existing_download()
+    {
+        Directory.CreateDirectory(_root);
+        File.WriteAllText(Path.Combine(_root, "수업자료.zip"), "existing");
+        File.WriteAllText(Path.Combine(_root, "수업자료 (1).zip"), "existing");
+
+        var available = TransferFilePolicy.GetAvailablePath(_root, "수업자료.zip");
+
+        Assert.Equal(Path.Combine(_root, "수업자료 (2).zip"), available);
+    }
+
+    [Fact]
+    public void ValidateFileSystem_rejects_files_over_four_gibibytes_on_fat32()
+    {
+        var error = TransferFilePolicy.ValidateFileSystem("FAT32", 4L * 1024 * 1024 * 1024 + 1);
+
+        Assert.NotNull(error);
+        Assert.Contains("exFAT", error, StringComparison.OrdinalIgnoreCase);
+    }
+
+    public void Dispose()
+    {
+        if (Directory.Exists(_root))
+        {
+            Directory.Delete(_root, recursive: true);
+        }
+    }
+}

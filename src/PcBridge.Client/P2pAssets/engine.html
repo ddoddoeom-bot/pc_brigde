@@ -1,0 +1,419 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy"
+        content="default-src 'none'; script-src 'self' 'sha256-dVhQ7zW0DjiixM63kv1SFmz79WKFMes+WBzvtl7CCt4='; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none'">
+  <title>PCBridge P2P Engine</title>
+</head>
+<body>
+<script src="peerjs.min.js"></script>
+<script>
+(() => {
+  "use strict";
+
+  const MAX_CHUNK_BYTES = 64 * 1024;
+  const peers = new Map();
+  const connections = new Map();
+  const receiveSlots = [];
+  const pendingChunks = [];
+  let configuration = null;
+
+  const post = message => chrome.webview.postMessage(message);
+  const commandResult = (requestId, ok, errorMessage = null) =>
+    post({ type: "command-result", requestId, ok, errorMessage });
+
+  function rejectConfiguration(message) {
+    configuration = null;
+    post({
+      type: "configuration-rejected",
+      state: "configuration-rejected",
+      errorMessage: message
+    });
+  }
+
+  function configure(options) {
+    const urls = Array.isArray(options?.iceServerUrls) ? options.iceServerUrls : [];
+    if (urls.length === 0 || urls.some(url =>
+      typeof url !== "string" || !url.trim().toLowerCase().startsWith("stun:"))) {
+      rejectConfiguration("중계 없는 직접 연결만 허용됩니다.");
+      return;
+    }
+
+    if (options.signalHost !== "0.peerjs.com" || options.signalPort !== 443 || options.secure !== true) {
+      rejectConfiguration("허용된 P2P 신호 서버 설정이 아닙니다.");
+      return;
+    }
+
+    configuration = {
+      signalHost: options.signalHost,
+      signalPort: options.signalPort,
+      signalPath: options.signalPath || "/",
+      secure: true,
+      iceServerUrls: urls.map(url => url.trim())
+    };
+    post({ type: "configured", state: "configured" });
+  }
+
+  function peerOptions() {
+    return {
+      host: configuration.signalHost,
+      port: configuration.signalPort,
+      path: configuration.signalPath,
+      secure: configuration.secure,
+      config: {
+        iceServers: configuration.iceServerUrls.map(urls => ({ urls })),
+        iceTransportPolicy: "all"
+      }
+    };
+  }
+
+  function reportConnection(connectionId, connection, state, candidateInfo = null, errorMessage = null) {
+    post({
+      type: "connection-state",
+      connectionId,
+      remotePeerId: connection?.peer || "",
+      state,
+      localCandidateType: candidateInfo?.localCandidateType || null,
+      remoteCandidateType: candidateInfo?.remoteCandidateType || null,
+      errorMessage
+    });
+  }
+
+  function findConnection(connectionId) {
+    const entry = connections.get(connectionId);
+    if (!entry || !entry.connection.open || !entry.directValidated) {
+      throw new Error("직접 연결이 완료되지 않았습니다.");
+    }
+    return entry.connection;
+  }
+
+  async function selectedCandidateTypes(peerConnection) {
+    for (let attempt = 0; attempt < 24; attempt += 1) {
+      const report = await peerConnection.getStats();
+      let selectedPairId = null;
+      let selectedPair = null;
+
+      report.forEach(stat => {
+        if (stat.type === "transport" && stat.selectedCandidatePairId) {
+          selectedPairId = stat.selectedCandidatePairId;
+        }
+      });
+
+      if (selectedPairId) {
+        selectedPair = report.get(selectedPairId) || null;
+      }
+
+      if (!selectedPair) {
+        report.forEach(stat => {
+          if (stat.type === "candidate-pair" &&
+              stat.state === "succeeded" &&
+              (stat.selected === true || stat.nominated === true)) {
+            selectedPair = stat;
+          }
+        });
+      }
+
+      if (selectedPair) {
+        const local = report.get(selectedPair.localCandidateId);
+        const remote = report.get(selectedPair.remoteCandidateId);
+        if (local?.candidateType && remote?.candidateType) {
+          return {
+            localCandidateType: local.candidateType,
+            remoteCandidateType: remote.candidateType
+          };
+        }
+      }
+
+      await new Promise(resolve => setTimeout(resolve, 250));
+    }
+
+    throw new Error("직접 연결 경로를 확인할 수 없습니다.");
+  }
+
+  function validateCandidateTypes(candidateInfo) {
+    const allowed = new Set(["host", "srflx", "prflx"]);
+    if (!allowed.has(candidateInfo.localCandidateType) ||
+        !allowed.has(candidateInfo.remoteCandidateType)) {
+      throw new Error("중계 없는 직접 연결만 허용됩니다.");
+    }
+  }
+
+  async function validateOpenConnection(connectionId, entry) {
+    try {
+      const candidateInfo = await selectedCandidateTypes(entry.connection.peerConnection);
+      validateCandidateTypes(candidateInfo);
+      entry.directValidated = true;
+      reportConnection(connectionId, entry.connection, "connected", candidateInfo);
+      const pending = entry.pendingControlMessages.splice(0);
+      pending.forEach(data => receiveData(connectionId, data));
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "직접 연결에 실패했습니다.";
+      failConnection(connectionId, entry, message);
+    }
+  }
+
+  function failConnection(connectionId, entry, message) {
+    if (connections.get(connectionId) !== entry) {
+      return;
+    }
+    connections.delete(connectionId);
+    reportConnection(connectionId, entry.connection, "failed", null, message);
+    entry.connection.close();
+  }
+
+  function failPendingConnectionsForPeerError(ownerPeer, error) {
+    const message = error?.message || "P2P 연결 오류가 발생했습니다.";
+    const pending = Array.from(connections.entries()).filter(([, entry]) =>
+      entry.ownerPeer === ownerPeer && !entry.directValidated);
+    let targets = pending.filter(([, entry]) =>
+      message.includes(String(entry.connection.peer || "")));
+    if (targets.length === 0 && error?.type === "peer-unavailable" && pending.length === 1) {
+      targets = pending;
+    }
+    targets.forEach(([connectionId, entry]) =>
+      failConnection(connectionId, entry, message));
+    return targets.length > 0;
+  }
+
+  function normalizeBytes(value) {
+    if (value instanceof ArrayBuffer) {
+      return new Uint8Array(value);
+    }
+    if (ArrayBuffer.isView(value)) {
+      return new Uint8Array(value.buffer, value.byteOffset, value.byteLength);
+    }
+    throw new Error("지원하지 않는 파일 조각 형식입니다.");
+  }
+
+  function flushChunks() {
+    while (receiveSlots.length > 0 && pendingChunks.length > 0) {
+      const slot = receiveSlots.shift();
+      const item = pendingChunks.shift();
+      try {
+        if (item.bytes.byteLength > MAX_CHUNK_BYTES || item.bytes.byteLength > slot.buffer.byteLength) {
+          throw new Error("파일 조각 크기가 허용 범위를 초과했습니다.");
+        }
+        new Uint8Array(slot.buffer, 0, item.bytes.byteLength).set(item.bytes);
+        post({
+          type: "chunk-ready",
+          slotId: slot.slotId,
+          length: item.bytes.byteLength,
+          connectionId: item.connectionId,
+          transferId: item.transferId,
+          sequence: item.sequence,
+          offset: item.offset
+        });
+      } catch (error) {
+        post({
+          type: "engine-error",
+          errorMessage: error instanceof Error ? error.message : "파일 조각 처리에 실패했습니다."
+        });
+      } finally {
+        chrome.webview.releaseBuffer(slot.buffer);
+      }
+    }
+  }
+
+  function receiveData(connectionId, data) {
+    if (!data || typeof data !== "object") {
+      return;
+    }
+
+    if (data.kind === "control" && typeof data.json === "string") {
+      post({ type: "control", connectionId, json: data.json });
+      return;
+    }
+
+    if (data.kind === "chunk") {
+      const bytes = normalizeBytes(data.bytes);
+      pendingChunks.push({
+        connectionId,
+        transferId: String(data.transferId),
+        sequence: Number(data.sequence),
+        offset: Number(data.offset),
+        bytes: new Uint8Array(bytes)
+      });
+      flushChunks();
+    }
+  }
+
+  function attachConnection(connectionId, connection, ownerPeer) {
+    if (!connectionId || connections.has(connectionId)) {
+      connection.close();
+      return;
+    }
+
+    const entry = { connection, ownerPeer, directValidated: false, pendingControlMessages: [] };
+    connections.set(connectionId, entry);
+    reportConnection(connectionId, connection, "connecting");
+
+    connection.on("open", () => validateOpenConnection(connectionId, entry));
+    connection.on("data", data => {
+      if (!entry.directValidated) {
+        if (data?.kind === "control" && entry.pendingControlMessages.length < 32) {
+          entry.pendingControlMessages.push(data);
+          return;
+        }
+        failConnection(connectionId, entry,
+          "직접 연결 확인 전에 허용되지 않은 데이터가 도착했습니다.");
+        return;
+      }
+      try {
+        receiveData(connectionId, data);
+      } catch (error) {
+        failConnection(connectionId, entry,
+          error instanceof Error ? error.message : "받은 데이터를 처리하지 못했습니다.");
+      }
+    });
+    connection.on("close", () => {
+      if (connections.get(connectionId) !== entry) {
+        return;
+      }
+      connections.delete(connectionId);
+      reportConnection(connectionId, connection, "disconnected");
+    });
+    connection.on("error", error => {
+      failConnection(connectionId, entry,
+        error?.message || "P2P 연결 오류가 발생했습니다.");
+    });
+  }
+
+  function registerPeer(peerId, requestId) {
+    if (!configuration) {
+      commandResult(requestId, false, "P2P 엔진 설정이 완료되지 않았습니다.");
+      return;
+    }
+    if (peers.has(peerId)) {
+      commandResult(requestId, true);
+      return;
+    }
+
+    const peer = new Peer(peerId, peerOptions());
+    peers.set(peerId, peer);
+    let completed = false;
+
+    peer.on("open", openedId => {
+      completed = true;
+      post({ type: "peer-open", peerId: openedId });
+      commandResult(requestId, true);
+    });
+    peer.on("connection", connection => {
+      const connectionId = String(connection.metadata?.pcbridgeConnectionId || "");
+      attachConnection(connectionId, connection, peer);
+    });
+    peer.on("error", error => {
+      if (!completed) {
+        completed = true;
+        peers.delete(peerId);
+        commandResult(requestId, false, error?.message || "P2P 등록에 실패했습니다.");
+      } else {
+        if (!failPendingConnectionsForPeerError(peer, error)) {
+          post({ type: "engine-error", errorMessage: error?.message || "P2P 오류가 발생했습니다." });
+        }
+      }
+    });
+  }
+
+  function connect(connectionId, remotePeerId, requestId) {
+    const peer = Array.from(peers.values()).find(candidate => candidate.open);
+    if (!peer) {
+      commandResult(requestId, false, "등록된 로컬 P2P 신원이 없습니다.");
+      return;
+    }
+    if (connections.has(connectionId)) {
+      commandResult(requestId, false, "이미 사용 중인 연결 번호입니다.");
+      return;
+    }
+
+    const connection = peer.connect(remotePeerId, {
+      reliable: true,
+      serialization: "binary",
+      metadata: { pcbridgeConnectionId: connectionId }
+    });
+    attachConnection(connectionId, connection, peer);
+    commandResult(requestId, true);
+  }
+
+  async function handleCommand(command) {
+    try {
+      switch (command.type) {
+        case "configure":
+          configure(command.options);
+          break;
+        case "register":
+          registerPeer(command.peerId, command.requestId);
+          break;
+        case "connect":
+          connect(command.connectionId, command.remotePeerId, command.requestId);
+          break;
+        case "send-control": {
+          const connection = findConnection(command.connectionId);
+          connection.send({ kind: "control", json: command.json });
+          commandResult(command.requestId, true);
+          break;
+        }
+        case "close": {
+          const entry = connections.get(command.connectionId);
+          entry?.connection.close();
+          commandResult(command.requestId, true);
+          break;
+        }
+        default:
+          commandResult(command.requestId, false, "알 수 없는 P2P 명령입니다.");
+      }
+    } catch (error) {
+      commandResult(command.requestId, false,
+        error instanceof Error ? error.message : "P2P 명령 처리에 실패했습니다.");
+    }
+  }
+
+  chrome.webview.addEventListener("message", event => handleCommand(event.data));
+
+  chrome.webview.addEventListener("sharedbufferreceived", event => {
+    const additionalData = typeof event.additionalData === "string"
+      ? JSON.parse(event.additionalData)
+      : event.additionalData;
+    const buffer = event.getBuffer();
+
+    if (additionalData.kind === "receive-slot") {
+      receiveSlots.push({ slotId: additionalData.slotId, buffer });
+      flushChunks();
+      return;
+    }
+
+    if (additionalData.kind === "send-chunk") {
+      try {
+        const source = new Uint8Array(buffer, 0, additionalData.length);
+        const owned = new Uint8Array(source);
+        chrome.webview.releaseBuffer(buffer);
+        const connection = findConnection(additionalData.connectionId);
+        connection.send({
+          kind: "chunk",
+          transferId: additionalData.transferId,
+          sequence: additionalData.sequence,
+          offset: additionalData.offset,
+          bytes: owned
+        });
+        commandResult(additionalData.requestId, true);
+      } catch (error) {
+        chrome.webview.releaseBuffer(buffer);
+        commandResult(additionalData.requestId, false,
+          error instanceof Error ? error.message : "파일 조각 전송에 실패했습니다.");
+      }
+      return;
+    }
+
+    chrome.webview.releaseBuffer(buffer);
+  });
+
+  window.addEventListener("beforeunload", () => {
+    connections.forEach(entry => entry.connection.close());
+    peers.forEach(peer => peer.destroy());
+  });
+
+  post({ type: "engine-ready", state: "engine-ready" });
+})();
+</script>
+</body>
+</html>

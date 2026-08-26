@@ -1,0 +1,415 @@
+using PcBridge.Client.P2p;
+using Microsoft.Web.WebView2.Core;
+using System.Reflection;
+using System.Security.Cryptography;
+using System.Windows.Forms;
+
+namespace PcBridge.Client.Tests;
+
+public sealed class P2pEngineSecurityTests
+{
+    [Fact]
+    public async Task Transport_rejects_turn_configuration_before_creating_a_controller()
+    {
+        await using var transport = new WebView2P2pTransport();
+        var options = P2pTransportOptions.Default with
+        {
+            IceServerUrls = ["turn:turn.example.com"]
+        };
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() =>
+            transport.StartAsync(nint.Zero, options));
+
+        Assert.Contains("STUN", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Transport_rejects_unapproved_signal_host_before_creating_a_controller()
+    {
+        await using var transport = new WebView2P2pTransport();
+        var options = P2pTransportOptions.Default with
+        {
+            SignalHost = "relay.example.com"
+        };
+
+        var error = await Assert.ThrowsAsync<ArgumentException>(() =>
+            transport.StartAsync(nint.Zero, options));
+
+        Assert.Contains("0.peerjs.com", error.Message, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public async Task Real_engine_starts_hidden_and_cancels_external_navigation()
+    {
+        var userDataDirectory = Path.Combine(
+            Path.GetTempPath(),
+            $"pcbridge-webview-test-{Guid.NewGuid():N}");
+        var options = P2pTransportOptions.Default with
+        {
+            UserDataDirectory = userDataDirectory
+        };
+
+        try
+        {
+            await using var host = await StaTransportHost.StartAsync(options);
+
+            var result = await host.AttemptNavigationAsync("https://example.com/");
+
+            Assert.True(result.Cancelled);
+            Assert.Equal(new Uri(options.EngineHtmlPath).AbsoluteUri, result.CurrentSource);
+        }
+        finally
+        {
+            TryDeleteTestDirectory(userDataDirectory);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Internet")]
+    public async Task Peerjs_cloud_negotiates_a_direct_non_relay_path_and_preserves_bytes()
+    {
+        var leftDataDirectory = Path.Combine(
+            Path.GetTempPath(),
+            $"pcbridge-webview-left-{Guid.NewGuid():N}");
+        var rightDataDirectory = Path.Combine(
+            Path.GetTempPath(),
+            $"pcbridge-webview-right-{Guid.NewGuid():N}");
+        var leftOptions = P2pTransportOptions.Default with
+        {
+            UserDataDirectory = leftDataDirectory
+        };
+        var rightOptions = P2pTransportOptions.Default with
+        {
+            UserDataDirectory = rightDataDirectory
+        };
+
+        try
+        {
+            await using var left = await StaTransportHost.StartAsync(leftOptions);
+            await using var right = await StaTransportHost.StartAsync(rightOptions);
+            var leftPeerId = $"pcbridge-test-{Guid.NewGuid():N}";
+            var rightPeerId = $"pcbridge-test-{Guid.NewGuid():N}";
+            await left.Transport.RegisterPeerAsync(leftPeerId);
+            await right.Transport.RegisterPeerAsync(rightPeerId);
+
+            var connectionId = Guid.NewGuid().ToString("N");
+            var leftConnected = WaitForConnectedAsync(left.Transport, connectionId);
+            var rightConnected = WaitForConnectedAsync(right.Transport, connectionId);
+            await left.Transport.ConnectAsync(connectionId, rightPeerId);
+            var leftPath = await leftConnected.WaitAsync(TimeSpan.FromSeconds(45));
+            var rightPath = await rightConnected.WaitAsync(TimeSpan.FromSeconds(45));
+
+            AssertDirect(leftPath);
+            AssertDirect(rightPath);
+
+            const int length = 1024 * 1024;
+            var expected = new byte[length];
+            for (var index = 0; index < expected.Length; index++)
+            {
+                expected[index] = (byte)((index * 31 + 17) % 251);
+            }
+
+            var received = new byte[length];
+            var receivedBytes = 0;
+            var transferId = Guid.NewGuid();
+            var receivedAll = NewCompletionSource<bool>();
+            right.Transport.ChunkReceived += (_, args) =>
+            {
+                if (args.TransferId != transferId)
+                {
+                    return;
+                }
+
+                args.Data.Span.CopyTo(received.AsSpan(checked((int)args.Offset)));
+                receivedBytes += args.Data.Length;
+                if (receivedBytes == received.Length)
+                {
+                    receivedAll.TrySetResult(true);
+                }
+            };
+
+            long sequence = 0;
+            for (var offset = 0; offset < expected.Length; offset += 64 * 1024)
+            {
+                var count = Math.Min(64 * 1024, expected.Length - offset);
+                await left.Transport.SendChunkAsync(
+                    connectionId,
+                    transferId,
+                    sequence++,
+                    offset,
+                    expected.AsMemory(offset, count));
+            }
+
+            await receivedAll.Task.WaitAsync(TimeSpan.FromSeconds(45));
+            Assert.Equal(SHA256.HashData(expected), SHA256.HashData(received));
+        }
+        finally
+        {
+            TryDeleteTestDirectory(leftDataDirectory);
+            TryDeleteTestDirectory(rightDataDirectory);
+        }
+    }
+
+    [Fact]
+    [Trait("Category", "Internet")]
+    public async Task Unavailable_peer_failure_releases_the_connection_id_for_retry()
+    {
+        var leftDataDirectory = Path.Combine(
+            Path.GetTempPath(),
+            $"pcbridge-webview-retry-left-{Guid.NewGuid():N}");
+        var rightDataDirectory = Path.Combine(
+            Path.GetTempPath(),
+            $"pcbridge-webview-retry-right-{Guid.NewGuid():N}");
+        var leftOptions = P2pTransportOptions.Default with
+        {
+            UserDataDirectory = leftDataDirectory
+        };
+        var rightOptions = P2pTransportOptions.Default with
+        {
+            UserDataDirectory = rightDataDirectory
+        };
+
+        try
+        {
+            await using var left = await StaTransportHost.StartAsync(leftOptions);
+            var leftPeerId = $"pcbridge-retry-left-{Guid.NewGuid():N}";
+            var rightPeerId = $"pcbridge-retry-right-{Guid.NewGuid():N}";
+            await left.Transport.RegisterPeerAsync(leftPeerId);
+            var connectionId = Guid.NewGuid().ToString("N");
+            var firstFailure = WaitForFailedAsync(left.Transport, connectionId);
+
+            await left.Transport.ConnectAsync(connectionId, rightPeerId);
+            var failure = await firstFailure.WaitAsync(TimeSpan.FromSeconds(20));
+            Assert.Contains("connect", failure.ErrorMessage ?? "", StringComparison.OrdinalIgnoreCase);
+
+            await using var right = await StaTransportHost.StartAsync(rightOptions);
+            await right.Transport.RegisterPeerAsync(rightPeerId);
+            var leftConnected = WaitForConnectedAsync(left.Transport, connectionId);
+            var rightConnected = WaitForConnectedAsync(right.Transport, connectionId);
+
+            await left.Transport.ConnectAsync(connectionId, rightPeerId);
+
+            AssertDirect(await leftConnected.WaitAsync(TimeSpan.FromSeconds(45)));
+            AssertDirect(await rightConnected.WaitAsync(TimeSpan.FromSeconds(45)));
+        }
+        finally
+        {
+            TryDeleteTestDirectory(leftDataDirectory);
+            TryDeleteTestDirectory(rightDataDirectory);
+        }
+    }
+
+    private static Task<P2pConnectionChangedEventArgs> WaitForConnectedAsync(
+        WebView2P2pTransport transport,
+        string connectionId)
+    {
+        var completion = NewCompletionSource<P2pConnectionChangedEventArgs>();
+        transport.ConnectionChanged += (_, args) =>
+        {
+            if (args.ConnectionId != connectionId)
+            {
+                return;
+            }
+
+            if (args.State == P2pConnectionState.Connected)
+            {
+                completion.TrySetResult(args);
+            }
+            else if (args.State == P2pConnectionState.Failed)
+            {
+                completion.TrySetException(new InvalidOperationException(args.ErrorMessage));
+            }
+        };
+        return completion.Task;
+    }
+
+    private static Task<P2pConnectionChangedEventArgs> WaitForFailedAsync(
+        WebView2P2pTransport transport,
+        string connectionId)
+    {
+        var completion = NewCompletionSource<P2pConnectionChangedEventArgs>();
+        transport.ConnectionChanged += (_, args) =>
+        {
+            if (args.ConnectionId == connectionId && args.State == P2pConnectionState.Failed)
+            {
+                completion.TrySetResult(args);
+            }
+        };
+        return completion.Task;
+    }
+
+    private static void AssertDirect(P2pConnectionChangedEventArgs path)
+    {
+        Assert.NotNull(path.LocalCandidateType);
+        Assert.NotNull(path.RemoteCandidateType);
+        Assert.NotEqual("relay", path.LocalCandidateType);
+        Assert.NotEqual("relay", path.RemoteCandidateType);
+    }
+
+    private static void TryDeleteTestDirectory(string path)
+    {
+        if (!Directory.Exists(path))
+        {
+            return;
+        }
+
+        try
+        {
+            Directory.Delete(path, recursive: true);
+        }
+        catch (IOException)
+        {
+            // WebView2 can retain a transient lock after controller shutdown.
+        }
+        catch (UnauthorizedAccessException)
+        {
+            // Cleanup is best-effort for this test-owned directory.
+        }
+    }
+
+    private static TaskCompletionSource<T> NewCompletionSource<T>() =>
+        new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private sealed class StaTransportHost : IAsyncDisposable
+    {
+        private readonly Thread _thread;
+        private readonly Form _form;
+        private readonly WebView2P2pTransport _transport;
+        private readonly CoreWebView2 _webView;
+        private readonly TaskCompletionSource<bool> _stopped;
+
+        public WebView2P2pTransport Transport => _transport;
+
+        private StaTransportHost(
+            Thread thread,
+            Form form,
+            WebView2P2pTransport transport,
+            CoreWebView2 webView,
+            TaskCompletionSource<bool> stopped)
+        {
+            _thread = thread;
+            _form = form;
+            _transport = transport;
+            _webView = webView;
+            _stopped = stopped;
+        }
+
+        public static async Task<StaTransportHost> StartAsync(P2pTransportOptions options)
+        {
+            var started = NewCompletionSource<StaTransportHost>();
+            var stopped = NewCompletionSource<bool>();
+            var thread = new Thread(() => RunMessageLoop(options, started, stopped))
+            {
+                IsBackground = true,
+                Name = "PCBridge WebView2 test host"
+            };
+            thread.SetApartmentState(ApartmentState.STA);
+            thread.Start();
+            return await started.Task.WaitAsync(TimeSpan.FromSeconds(30));
+        }
+
+        public async Task<(bool Cancelled, string CurrentSource)> AttemptNavigationAsync(string uri)
+        {
+            var completion = NewCompletionSource<(bool, string)>();
+            _form.BeginInvoke(new Action(() =>
+            {
+                EventHandler<CoreWebView2NavigationStartingEventArgs>? handler = null;
+                handler = (_, args) =>
+                {
+                    if (!string.Equals(args.Uri, uri, StringComparison.OrdinalIgnoreCase))
+                    {
+                        return;
+                    }
+
+                    _webView.NavigationStarting -= handler;
+                    var cancelled = args.Cancel;
+                    _form.BeginInvoke(new Action(() =>
+                        completion.TrySetResult((cancelled, _webView.Source))));
+                };
+                _webView.NavigationStarting += handler;
+                _webView.Navigate(uri);
+            }));
+            return await completion.Task.WaitAsync(TimeSpan.FromSeconds(10));
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            if (_form.IsDisposed)
+            {
+                return;
+            }
+
+            _form.BeginInvoke(new Action(async () =>
+            {
+                try
+                {
+                    await _transport.DisposeAsync();
+                }
+                finally
+                {
+                    _form.Close();
+                }
+            }));
+            await _stopped.Task.WaitAsync(TimeSpan.FromSeconds(15));
+            _thread.Join(TimeSpan.FromSeconds(2));
+        }
+
+        private static void RunMessageLoop(
+            P2pTransportOptions options,
+            TaskCompletionSource<StaTransportHost> started,
+            TaskCompletionSource<bool> stopped)
+        {
+            WebView2P2pTransport? transport = null;
+            using var form = new Form
+            {
+                FormBorderStyle = FormBorderStyle.None,
+                Location = new System.Drawing.Point(-32000, -32000),
+                ShowInTaskbar = false,
+                Size = new System.Drawing.Size(1, 1),
+                StartPosition = FormStartPosition.Manual
+            };
+
+            form.Load += async (_, _) =>
+            {
+                try
+                {
+                    transport = new WebView2P2pTransport();
+                    await transport.StartAsync(form.Handle, options);
+                    var field = typeof(WebView2P2pTransport).GetField(
+                        "_webView",
+                        BindingFlags.Instance | BindingFlags.NonPublic)
+                        ?? throw new InvalidOperationException("WebView2 필드를 찾을 수 없습니다.");
+                    var webView = (CoreWebView2?)field.GetValue(transport)
+                        ?? throw new InvalidOperationException("WebView2가 초기화되지 않았습니다.");
+                    started.TrySetResult(new StaTransportHost(
+                        Thread.CurrentThread,
+                        form,
+                        transport,
+                        webView,
+                        stopped));
+                }
+                catch (Exception exception)
+                {
+                    started.TrySetException(exception);
+                    form.Close();
+                }
+            };
+
+            try
+            {
+                System.Windows.Forms.Application.Run(form);
+            }
+            finally
+            {
+                if (!started.Task.IsCompleted)
+                {
+                    started.TrySetException(new InvalidOperationException("WebView2 테스트 창이 종료되었습니다."));
+                }
+                stopped.TrySetResult(true);
+            }
+        }
+
+        private static TaskCompletionSource<T> NewCompletionSource<T>() =>
+            new(TaskCreationOptions.RunContinuationsAsynchronously);
+    }
+}
