@@ -9,6 +9,20 @@ namespace PcBridge.Client.Tests;
 public sealed class P2pEngineSecurityTests
 {
     [Fact]
+    public void Engine_content_security_policy_allows_only_the_current_inline_engine_script()
+    {
+        var engine = File.ReadAllText(P2pTransportOptions.Default.EngineHtmlPath);
+        var scriptStart = engine.IndexOf("<script>", StringComparison.Ordinal) + "<script>".Length;
+        var scriptEnd = engine.IndexOf("</script>", scriptStart, StringComparison.Ordinal);
+        Assert.True(scriptStart >= "<script>".Length && scriptEnd > scriptStart);
+        var inlineScript = engine[scriptStart..scriptEnd];
+        var expectedHash = Convert.ToBase64String(SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(inlineScript)));
+
+        Assert.Contains($"'sha256-{expectedHash}'", engine, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public async Task Transport_rejects_turn_configuration_before_creating_a_controller()
     {
         await using var transport = new WebView2P2pTransport();

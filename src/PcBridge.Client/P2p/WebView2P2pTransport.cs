@@ -187,6 +187,22 @@ public sealed class WebView2P2pTransport : IP2pTransport
             return;
         }
 
+        if (_started && _webView is not null)
+        {
+            using var shutdown = new CancellationTokenSource(TimeSpan.FromSeconds(2));
+            try
+            {
+                await InvokeOnOwnerAsync(
+                    () => SendCommandAsync("shutdown", [], shutdown.Token),
+                    shutdown.Token);
+            }
+            catch (Exception exception) when (
+                exception is OperationCanceledException or TimeoutException or InvalidOperationException)
+            {
+                // Controller shutdown is still required when the embedded engine cannot reply.
+            }
+        }
+
         _disposed = true;
         var dispatcher = _dispatcher;
         if (dispatcher is not null && !dispatcher.HasShutdownStarted && !dispatcher.CheckAccess())

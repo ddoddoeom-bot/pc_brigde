@@ -73,6 +73,8 @@ public partial class MainWindow : Window
 
     private void Minimize_Click(object sender, RoutedEventArgs e) => _trayWindow.Minimize();
 
+    internal void RestoreFromTray() => _trayWindow.Restore();
+
     private void Close_Click(object sender, RoutedEventArgs e) => Close();
 
     private void SelectFiles_Click(object sender, RoutedEventArgs e)

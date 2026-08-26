@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self' 'sha256-dVhQ7zW0DjiixM63kv1SFmz79WKFMes+WBzvtl7CCt4='; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none'">
+        content="default-src 'none'; script-src 'self' 'sha256-ocZzgQfI2tsG4R1UdoqzIx/XyS2AnXjEOAmAMB/LSDY='; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none'">
   <title>PCBridge P2P Engine</title>
 </head>
 <body>
@@ -356,6 +356,14 @@
         case "close": {
           const entry = connections.get(command.connectionId);
           entry?.connection.close();
+          commandResult(command.requestId, true);
+          break;
+        }
+        case "shutdown": {
+          connections.forEach(entry => entry.connection.close());
+          connections.clear();
+          peers.forEach(peer => peer.destroy());
+          peers.clear();
           commandResult(command.requestId, true);
           break;
         }

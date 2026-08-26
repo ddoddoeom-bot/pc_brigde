@@ -27,7 +27,7 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="TabItem">
-                        <Border x:Name="TabOutline" Margin="2,5,2,5" Padding="11,0"
+                        <Border x:Name="TabOutline" Margin="2,7,2,7" Padding="11,0"
                                 Background="Transparent" BorderBrush="Transparent" BorderThickness="2"
                                 CornerRadius="9" UseLayoutRounding="True" SnapsToDevicePixels="True">
                             <ContentPresenter ContentSource="Header"

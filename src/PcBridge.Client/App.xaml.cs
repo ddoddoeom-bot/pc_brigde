@@ -10,11 +10,46 @@ namespace PcBridge.Client;
 public partial class App : System.Windows.Application
 {
     private readonly FatalErrorGate _fatalErrorGate = new();
+    private SingleInstanceCoordinator? _singleInstance;
 
     public App()
     {
         DispatcherUnhandledException += OnDispatcherUnhandledException;
         AppDomain.CurrentDomain.UnhandledException += OnDomainUnhandledException;
+    }
+
+    protected override void OnStartup(StartupEventArgs e)
+    {
+        var instanceKey = SingleInstanceCoordinator.CreateInstanceKey(
+            DistributionMode.Current,
+            AppContext.BaseDirectory);
+        var coordinator = new SingleInstanceCoordinator(instanceKey);
+        if (!coordinator.IsPrimary)
+        {
+            coordinator.SignalPrimary();
+            coordinator.Dispose();
+            Shutdown();
+            return;
+        }
+
+        _singleInstance = coordinator;
+        base.OnStartup(e);
+        Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+        {
+            if (MainWindow is not MainWindow window || _singleInstance is null) return;
+            _singleInstance.StartListening(() =>
+            {
+                if (Dispatcher.HasShutdownStarted) return;
+                Dispatcher.BeginInvoke(new Action(window.RestoreFromTray));
+            });
+        }));
+    }
+
+    protected override void OnExit(ExitEventArgs e)
+    {
+        _singleInstance?.Dispose();
+        _singleInstance = null;
+        base.OnExit(e);
     }
 
     private void OnDispatcherUnhandledException(object sender, DispatcherUnhandledExceptionEventArgs eventArgs)

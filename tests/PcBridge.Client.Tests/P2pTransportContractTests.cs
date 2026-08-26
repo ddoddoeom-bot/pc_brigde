@@ -36,4 +36,30 @@ public sealed class P2pTransportContractTests
         Assert.Equal("srflx", change.RemoteCandidateType);
         Assert.Equal(P2pConnectionState.Connected, change.State);
     }
+
+    [Fact]
+    public void Webview_engine_has_an_explicit_shutdown_handshake_before_controller_close()
+    {
+        var root = FindWorkspaceRoot();
+        var engine = File.ReadAllText(Path.Combine(
+            root, "src", "PcBridge.Client", "P2pAssets", "engine.html"));
+        var transport = File.ReadAllText(Path.Combine(
+            root, "src", "PcBridge.Client", "P2p", "WebView2P2pTransport.cs"));
+
+        Assert.Contains("case \"shutdown\"", engine, StringComparison.Ordinal);
+        Assert.Contains("peers.forEach(peer => peer.destroy())", engine, StringComparison.Ordinal);
+        Assert.Contains("SendCommandAsync(\"shutdown\"", transport, StringComparison.Ordinal);
+    }
+
+    private static string FindWorkspaceRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "PcBridge.slnx"))) return directory.FullName;
+            directory = directory.Parent;
+        }
+
+        throw new DirectoryNotFoundException("PC Bridge 작업 폴더를 찾을 수 없습니다.");
+    }
 }

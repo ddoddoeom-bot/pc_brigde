@@ -31,16 +31,34 @@ public sealed class ApplicationIconTests
     }
 
     [Fact]
-    public void Client_manifest_and_installer_share_the_1_0_1_distribution_version()
+    public void Approved_icon_uses_landscape_monitors_and_a_yellow_connector()
+    {
+        var root = FindWorkspaceRoot();
+        var previewPath = Path.Combine(
+            root,
+            "src",
+            "PcBridge.Client",
+            "Assets",
+            "PCBridge.Icon.Preview.png");
+        using var preview = new Bitmap(previewPath);
+
+        Assert.Equal(Color.FromArgb(255, 255, 201, 40), preview.GetPixel(128, 106));
+        Assert.Equal(Color.White.ToArgb(), preview.GetPixel(48, 88).ToArgb());
+        Assert.Equal(Color.White.ToArgb(), preview.GetPixel(208, 88).ToArgb());
+        Assert.Equal(0, preview.GetPixel(0, 0).A);
+    }
+
+    [Fact]
+    public void Client_manifest_and_installer_share_the_1_0_2_distribution_version()
     {
         var root = FindWorkspaceRoot();
         var clientProject = XDocument.Load(Path.Combine(root, "src", "PcBridge.Client", "PcBridge.Client.csproj"));
         var manifest = XDocument.Load(Path.Combine(root, "src", "PcBridge.Client", "app.manifest"));
         var installer = XDocument.Load(Path.Combine(root, "installer", "PcBridge.Installer", "Package.wxs"));
 
-        Assert.Equal("1.0.1", clientProject.Descendants("Version").Single().Value);
-        Assert.Equal("1.0.1.0", manifest.Descendants().Single(element => element.Name.LocalName == "assemblyIdentity").Attribute("version")?.Value);
-        Assert.Equal("1.0.1", installer.Descendants().Single(element => element.Name.LocalName == "Package").Attribute("Version")?.Value);
+        Assert.Equal("1.0.2", clientProject.Descendants("Version").Single().Value);
+        Assert.Equal("1.0.2.0", manifest.Descendants().Single(element => element.Name.LocalName == "assemblyIdentity").Attribute("version")?.Value);
+        Assert.Equal("1.0.2", installer.Descendants().Single(element => element.Name.LocalName == "Package").Attribute("Version")?.Value);
     }
 
     private static byte[] ToPng(Icon icon)

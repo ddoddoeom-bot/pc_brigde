@@ -90,10 +90,7 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
             {
                 foreach (var peer in Profile.TrustedPeers!.Values)
                 {
-                    if (ShouldInitiate(Profile.DeviceId, peer.DeviceId))
-                    {
-                        StartTrustedPeerMonitor(peer);
-                    }
+                    StartTrustedPeerMonitor(peer);
                 }
             }
         }
@@ -225,6 +222,14 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
         if (!Profile.TrustedPeers!.TryGetValue(deviceId, out var peer))
         {
             throw new KeyNotFoundException("등록된 신뢰 PC를 찾을 수 없습니다.");
+        }
+        if (IsPeerAuthenticated(deviceId))
+        {
+            RaisePresence(
+                peer,
+                TrustedConnectionId(Profile.DeviceId, peer.DeviceId),
+                PeerPresenceState.Online);
+            return Task.CompletedTask;
         }
         return ConnectTrustedPeerAsync(peer, ct);
     }
@@ -674,7 +679,7 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
             session.ConnectionId,
             PairingState.Approved,
             session.VerificationNumber));
-        if (_options.AutoConnectTrustedPeers && ShouldInitiate(Profile.DeviceId, trusted.DeviceId))
+        if (_options.AutoConnectTrustedPeers)
         {
             StartTrustedPeerMonitor(trusted);
         }
@@ -695,7 +700,9 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
 
     private async Task MonitorTrustedPeerAsync(TrustedPeerProfile peer, CancellationToken ct)
     {
-        var retryIndex = 0;
+        var retryIndex = ShouldInitiate(Profile.DeviceId, peer.DeviceId)
+            ? 0
+            : Math.Min(1, _options.PresenceRetryDelays.Count);
         try
         {
             while (true)

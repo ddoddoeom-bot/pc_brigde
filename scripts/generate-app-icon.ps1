@@ -46,65 +46,52 @@ function New-PcBridgeBitmap([int]$Size) {
         $graphics.PixelOffsetMode = [System.Drawing.Drawing2D.PixelOffsetMode]::HighQuality
 
         $navy = [System.Drawing.ColorTranslator]::FromHtml("#0C2D62")
-        $blue = [System.Drawing.ColorTranslator]::FromHtml("#1B64DA")
+        $yellow = [System.Drawing.ColorTranslator]::FromHtml("#FFC928")
         $white = [System.Drawing.Color]::White
         $navyBrush = [System.Drawing.SolidBrush]::new($navy)
+        $yellowBrush = [System.Drawing.SolidBrush]::new($yellow)
         $whiteBrush = [System.Drawing.SolidBrush]::new($white)
-        $bridgePen = [System.Drawing.Pen]::new($blue, 14 * $scale)
-        $supportPen = [System.Drawing.Pen]::new($blue, 7 * $scale)
-        $bridgePen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-        $bridgePen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
-        $bridgePen.LineJoin = [System.Drawing.Drawing2D.LineJoin]::Round
-        $supportPen.StartCap = [System.Drawing.Drawing2D.LineCap]::Round
-        $supportPen.EndCap = [System.Drawing.Drawing2D.LineCap]::Round
         try {
             $tilePath = New-RoundedRectanglePath `
                 ([System.Drawing.RectangleF]::new(8 * $scale, 8 * $scale, 240 * $scale, 240 * $scale)) `
                 (48 * $scale)
             try { $graphics.FillPath($navyBrush, $tilePath) } finally { $tilePath.Dispose() }
 
-            $bridgePath = [System.Drawing.Drawing2D.GraphicsPath]::new()
-            try {
-                $bridgePath.AddBezier(
-                    58 * $scale, 121 * $scale,
-                    76 * $scale, 62 * $scale,
-                    180 * $scale, 62 * $scale,
-                    198 * $scale, 121 * $scale)
-                $graphics.DrawPath($bridgePen, $bridgePath)
-            } finally { $bridgePath.Dispose() }
-            $graphics.DrawLine($bridgePen, 58 * $scale, 121 * $scale, 198 * $scale, 121 * $scale)
-            foreach ($x in @(94, 128, 162)) {
-                $graphics.DrawLine($supportPen, $x * $scale, 82 * $scale, $x * $scale, 119 * $scale)
-            }
+            $connectorPath = New-RoundedRectanglePath `
+                ([System.Drawing.RectangleF]::new(94 * $scale, 104 * $scale, 68 * $scale, 16 * $scale)) `
+                (8 * $scale)
+            try { $graphics.FillPath($yellowBrush, $connectorPath) } finally { $connectorPath.Dispose() }
 
-            foreach ($x in @(34, 144)) {
+            $graphics.FillEllipse($yellowBrush, 108 * $scale, 91 * $scale, 40 * $scale, 40 * $scale)
+            $graphics.FillEllipse($navyBrush, 124 * $scale, 107 * $scale, 8 * $scale, 8 * $scale)
+
+            foreach ($x in @(22, 150)) {
                 $monitorPath = New-RoundedRectanglePath `
-                    ([System.Drawing.RectangleF]::new($x * $scale, 128 * $scale, 78 * $scale, 58 * $scale)) `
+                    ([System.Drawing.RectangleF]::new($x * $scale, 76 * $scale, 84 * $scale, 66 * $scale)) `
                     (11 * $scale)
                 try { $graphics.FillPath($whiteBrush, $monitorPath) } finally { $monitorPath.Dispose() }
 
                 $screenPath = New-RoundedRectanglePath `
-                    ([System.Drawing.RectangleF]::new(($x + 11) * $scale, 139 * $scale, 56 * $scale, 32 * $scale)) `
+                    ([System.Drawing.RectangleF]::new(($x + 10) * $scale, 91 * $scale, 64 * $scale, 38 * $scale)) `
                     (5 * $scale)
                 try { $graphics.FillPath($navyBrush, $screenPath) } finally { $screenPath.Dispose() }
 
                 $stand = [System.Drawing.PointF[]]@(
-                    [System.Drawing.PointF]::new(($x + 31) * $scale, 183 * $scale),
-                    [System.Drawing.PointF]::new(($x + 47) * $scale, 183 * $scale),
-                    [System.Drawing.PointF]::new(($x + 52) * $scale, 201 * $scale),
-                    [System.Drawing.PointF]::new(($x + 26) * $scale, 201 * $scale)
+                    [System.Drawing.PointF]::new(($x + 33) * $scale, 139 * $scale),
+                    [System.Drawing.PointF]::new(($x + 51) * $scale, 139 * $scale),
+                    [System.Drawing.PointF]::new(($x + 56) * $scale, 163 * $scale),
+                    [System.Drawing.PointF]::new(($x + 28) * $scale, 163 * $scale)
                 )
                 $graphics.FillPolygon($whiteBrush, $stand)
                 $basePath = New-RoundedRectanglePath `
-                    ([System.Drawing.RectangleF]::new(($x + 18) * $scale, 197 * $scale, 42 * $scale, 10 * $scale)) `
+                    ([System.Drawing.RectangleF]::new(($x + 19) * $scale, 159 * $scale, 46 * $scale, 11 * $scale)) `
                     (5 * $scale)
                 try { $graphics.FillPath($whiteBrush, $basePath) } finally { $basePath.Dispose() }
             }
         }
         finally {
-            $supportPen.Dispose()
-            $bridgePen.Dispose()
             $whiteBrush.Dispose()
+            $yellowBrush.Dispose()
             $navyBrush.Dispose()
         }
     }

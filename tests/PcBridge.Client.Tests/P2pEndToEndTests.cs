@@ -185,6 +185,68 @@ public sealed class P2pEndToEndTests
         }
     }
 
+    [Fact]
+    [Trait("Category", "Internet")]
+    public async Task Trusted_portable_reconnects_after_the_remote_app_locks_and_unlocks()
+    {
+        var testRoot = Path.Combine(Path.GetTempPath(), $"pcbridge-restart-{Guid.NewGuid():N}");
+        var leftPaths = PortablePaths.Create(Path.Combine(testRoot, "left"));
+        var rightPaths = PortablePaths.Create(Path.Combine(testRoot, "right"));
+        using var leftIdentity = P2pIdentity.Create();
+        using var rightIdentity = P2pIdentity.Create();
+        var leftBase = Profile("집 PC", leftIdentity) with
+        {
+            DeviceId = Guid.Parse("00000000-0000-0000-0000-000000000001")
+        };
+        var rightBase = Profile("학원 PC", rightIdentity) with
+        {
+            DeviceId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff")
+        };
+        var leftProfile = leftBase with
+        {
+            TrustedPeers = new Dictionary<Guid, TrustedPeerProfile>
+            {
+                [rightBase.DeviceId] = Trusted(rightBase, rightIdentity)
+            }
+        };
+        var rightProfile = rightBase with
+        {
+            TrustedPeers = new Dictionary<Guid, TrustedPeerProfile>
+            {
+                [leftBase.DeviceId] = Trusted(leftBase, leftIdentity)
+            }
+        };
+        StaSessionHost? left = null;
+        StaSessionHost? right = null;
+
+        try
+        {
+            left = await StaSessionHost.StartAsync(leftProfile, leftPaths, autoConnectTrustedPeers: true);
+            right = await StaSessionHost.StartAsync(rightProfile, rightPaths, autoConnectTrustedPeers: true);
+            await WaitForMutualAuthenticationAsync(
+                left,
+                right,
+                leftProfile.DeviceId,
+                rightProfile.DeviceId);
+
+            await right.DisposeAsync();
+            right = null;
+            right = await StaSessionHost.StartAsync(rightProfile, rightPaths, autoConnectTrustedPeers: true);
+
+            await WaitForMutualAuthenticationAsync(
+                left,
+                right,
+                leftProfile.DeviceId,
+                rightProfile.DeviceId);
+        }
+        finally
+        {
+            if (right is not null) await right.DisposeAsync();
+            if (left is not null) await left.DisposeAsync();
+            await DeleteWebViewDataEventuallyAsync(testRoot);
+        }
+    }
+
     private static TrustedPeerProfile Trusted(PortableProfile profile, P2pIdentity identity) =>
         new(
             profile.DeviceId,

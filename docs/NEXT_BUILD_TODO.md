@@ -2,6 +2,19 @@
 
 이 파일은 다음 작업을 시작할 때 위에서 아래 순서대로 실행하는 짧은 체크리스트다. 구현 세부 코드와 테스트 명령은 `docs/superpowers/plans/2026-08-24-pc-bridge-stabilization-ux.md`를 따른다.
 
+## v1.0.2 트레이·재접속·탭 스트로크 완료
+
+- [x] 승인 아이콘을 가로형 모니터 2대와 노란 연결고리로 교체
+- [x] 포터블·설치형 모두 최소화 시 트레이로 숨기고 프로세스 유지
+- [x] 최초 최소화 시 트레이 복원 방법 알림
+- [x] 동일 배포 폴더의 중복 실행을 차단하고 기존 트레이 창을 복원
+- [x] 이미 온라인인 PC의 새로고침이 중복 연결과 거짓 오프라인을 만들지 않도록 수정
+- [x] 장치 ID가 큰 응답 역할 PC도 5초 시간차로 재탐색을 계속하도록 수정
+- [x] 잠금 시 P2P 엔진이 연결과 장치 등록을 명시적으로 종료한 뒤 WebView를 닫도록 수정
+- [x] 같은 장치 신원으로 잠금·재실행한 실제 PeerJS 인터넷 E2E 재접속 테스트 통과
+- [x] 선택 탭 `TabOutline` 상·하를 각각 2px 더 안쪽으로 이동해 `Margin="2,7,2,7"`로 고정
+- [x] 클라이언트·매니페스트·MSI 버전을 1.0.2로 동기화
+
 ## v1.0.1 배포 아이콘 완료
 
 - [x] 16~256px 다중 해상도 `PCBridge.ico` 생성
@@ -79,7 +92,7 @@
 ## 자동화 검증
 
 - [x] Core 테스트 전체 75건 통과
-- [x] Client 테스트 전체 105건 통과
+- [x] Client 테스트 전체 116건 통과
 - [x] `PcBridge.slnx`에 포함된 Core·Client 테스트 전체 통과
 - [ ] 128MiB 전송 테스트 통과
 - [x] 다중 파일 첫 이름 및 파일 개수 테스트 통과
@@ -134,3 +147,12 @@
 - [ ] 양쪽 로그 신규 예외 개수
 - [x] `.pcbridge`와 `다운로드` 보존 여부
 - [x] `design-qa.md` 최종 상태
+
+### v1.0.2 최종 산출물
+
+- 포터블 EXE SHA-256: `9C7CF4B39AA880DE9DEFA3BBF30A2DBA6F68AC734541610E5CF232D7A19F8CDA`
+- 포터블 ZIP SHA-256: `6FF9E64CA01B9E25D8635834E462A30C7C28A03CA37D74F2E77EEE610DB3799F`
+- 설치형 EXE SHA-256: `FF81D8ECD260C2F7CD39DFE0A1EB3EEF600D0E68972CC39D58A979975A3347B2`
+- MSI SHA-256: `6E38E792B05DFF3C8212EA54249C6AA5540B857E088073DFF1EDF6B69401C08C`
+- ZIP 검사: EXE 1개, `.pcbridge`·`다운로드`·server/relay 0개, ZIP 내부 EXE와 표준 포터블 EXE 해시 일치
+- MSI 검사: ProductName `PC Bridge`, ProductVersion `1.0.2`

@@ -24,7 +24,7 @@
 - `PCBridge-Portable.zip`과 `PCBridge-Portable/`을 계속 제공한다.
 - 데이터, 인증정보, 임시 파일은 실행 위치의 `.pcbridge/hosts/<HostKey>/`에 둔다.
 - 다운로드는 실행 위치의 `다운로드/`에 둔다.
-- 최소화는 기존처럼 작업표시줄 최소화로 동작한다.
+- 최소화하면 설치형과 동일하게 창을 숨기고 시스템 트레이에서 계속 실행한다.
 - 기존 `.pcbridge`와 `다운로드`는 게시 과정에서 삭제하거나 ZIP에 포함하지 않는다.
 
 ### Windows 설치형
@@ -49,7 +49,7 @@
 
 ## UI 회귀 금지 영역
 
-- `SidebarTabItemStyle`의 `TabOutline`은 `Margin="2,5,2,5"`, `BorderThickness="2"`, `Padding="11,0"`을 유지한다.
+- `SidebarTabItemStyle`의 `TabOutline`은 최종 보정값 `Margin="2,7,2,7"`, `BorderThickness="2"`, `Padding="11,0"`을 유지한다.
 - 선택 탭 테두리는 네 방향 모두 보여야 한다. 다중 선택 UI 구현 중 이 스타일을 수정하지 않는다.
 - 고정 창 크기 1045×849와 기존 테마 10종, 헤더 대비, 받기 승인, 수신 전용, 기록 삭제 동작을 유지한다.
 

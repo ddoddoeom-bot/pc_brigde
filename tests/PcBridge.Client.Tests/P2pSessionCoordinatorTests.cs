@@ -249,6 +249,42 @@ public sealed class P2pSessionCoordinatorTests
     }
 
     [Fact]
+    public async Task Refreshing_an_authenticated_peer_keeps_the_existing_online_connection()
+    {
+        using var localIdentity = P2pIdentity.Create();
+        using var remoteIdentity = P2pIdentity.Create();
+        var localId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var remoteId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        var trusted = Trusted(remoteId, "학원 PC", remoteIdentity);
+        var transport = new FakeP2pTransport();
+        await using var coordinator = CreateCoordinator(transport);
+        await coordinator.StartAsync(Profile("집 PC", localIdentity, trusted, localId), 1);
+        var connectionId = TrustedConnectionId(localId, remoteId);
+
+        await coordinator.RefreshPeerAsync(remoteId);
+        transport.DeliverConnected(connectionId, remoteIdentity.Profile.StablePeerId);
+        var unsigned = new AuthenticatedHello(
+            P2pPairing.ProtocolVersion,
+            remoteId,
+            "refresh-online-nonce",
+            Now,
+            "");
+        var signature = remoteIdentity.Sign(BuildAuthenticatedTranscript(connectionId, unsigned));
+        transport.DeliverControl(
+            connectionId,
+            P2pMessageKinds.AuthenticatedHello,
+            unsigned with { Signature = Convert.ToBase64String(signature) });
+        await WaitUntilAsync(
+            () => coordinator.TryGetAuthenticatedConnection(remoteId, out _),
+            "신뢰 연결 인증이 완료되지 않았습니다.");
+
+        await coordinator.RefreshPeerAsync(remoteId);
+
+        Assert.Single(transport.Connections);
+        Assert.True(coordinator.TryGetAuthenticatedConnection(remoteId, out _));
+    }
+
+    [Fact]
     public async Task Auto_connecting_initiator_reconnects_after_authenticated_session_disconnects()
     {
         using var localIdentity = P2pIdentity.Create();
@@ -332,6 +368,28 @@ public sealed class P2pSessionCoordinatorTests
         await Task.Delay(100);
 
         Assert.Single(transport.Connections);
+    }
+
+    [Fact]
+    public async Task Auto_connecting_responder_eventually_probes_a_peer_after_restart()
+    {
+        using var localIdentity = P2pIdentity.Create();
+        using var remoteIdentity = P2pIdentity.Create();
+        var localId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        var remoteId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var transport = new FakeP2pTransport();
+        await using var coordinator = CreateAutoConnectingCoordinator(
+            transport,
+            [TimeSpan.Zero, TimeSpan.FromMilliseconds(10)],
+            TimeSpan.FromMilliseconds(10));
+
+        await coordinator.StartAsync(
+            Profile("학원 PC", localIdentity, Trusted(remoteId, "집 PC", remoteIdentity), localId),
+            1);
+
+        await WaitUntilAsync(
+            () => transport.Connections.Count >= 1,
+            "응답 역할 장치가 재실행된 뒤 상대 PC를 다시 탐색하지 않았습니다.");
     }
 
     [Fact]

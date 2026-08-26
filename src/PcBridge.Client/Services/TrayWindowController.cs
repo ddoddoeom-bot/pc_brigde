@@ -6,8 +6,10 @@ namespace PcBridge.Client.Services;
 public sealed class TrayWindowController : IDisposable
 {
     private readonly Window _window;
+    private readonly NotificationService _notifications;
     private readonly AppDistributionKind _distribution;
     private bool _disposed;
+    private bool _minimizeNoticeShown;
 
     public TrayWindowController(
         Window window,
@@ -16,15 +18,15 @@ public sealed class TrayWindowController : IDisposable
     {
         _window = window ?? throw new ArgumentNullException(nameof(window));
         ArgumentNullException.ThrowIfNull(notifications);
+        _notifications = notifications;
         _distribution = distribution;
 
-        if (_distribution != AppDistributionKind.Installed) return;
         _window.StateChanged += Window_StateChanged;
         notifications.ConfigureWindowTray(Restore, Exit);
     }
 
     public static bool ShouldHideToTray(AppDistributionKind distribution, WindowState state) =>
-        distribution == AppDistributionKind.Installed && state == WindowState.Minimized;
+        state == WindowState.Minimized;
 
     public void Minimize() => _window.WindowState = WindowState.Minimized;
 
@@ -45,6 +47,12 @@ public sealed class TrayWindowController : IDisposable
         if (!ShouldHideToTray(_distribution, _window.WindowState)) return;
         _window.ShowInTaskbar = false;
         _window.Hide();
+        if (_minimizeNoticeShown) return;
+        _minimizeNoticeShown = true;
+        _notifications.Show(
+            "PC Bridge가 트레이에서 실행 중입니다.",
+            "트레이 아이콘을 두 번 누르면 창을 다시 열 수 있습니다.",
+            BridgeNotificationKind.Info);
     }
 
     private void Exit()

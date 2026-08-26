@@ -158,7 +158,7 @@ public sealed class MainWindowLayoutTests
             element.Name.LocalName == "Setter" &&
             element.Attribute("Property")?.Value == "FocusVisualStyle" &&
             element.Attribute("Value")?.Value == "{x:Null}");
-        Assert.Equal("2,5,2,5", tabOutline.Attribute("Margin")?.Value);
+        Assert.Equal("2,7,2,7", tabOutline.Attribute("Margin")?.Value);
         Assert.Equal("Transparent", tabOutline.Attribute("Background")?.Value);
         Assert.Equal("Transparent", tabOutline.Attribute("BorderBrush")?.Value);
         Assert.Equal("2", tabOutline.Attribute("BorderThickness")?.Value);

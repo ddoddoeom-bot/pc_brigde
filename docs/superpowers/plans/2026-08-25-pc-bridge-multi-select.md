@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Do not modify `SidebarTabItemStyle` or its `TabOutline` dimensions.
+- Keep the corrected `SidebarTabItemStyle` dimensions at `Margin="2,7,2,7"`, `BorderThickness="2"`, and `Padding="11,0"`.
 - Do not auto-select a sole online PC.
 - Only devices where `CanSelect == true` may be selected.
 - Do not add automatic download or change direct-only P2P behavior.
@@ -76,4 +76,4 @@
 - [ ] Run `dotnet test tests/PcBridge.Client.Tests/PcBridge.Client.Tests.csproj -c Release`.
 - [ ] Run `dotnet test PcBridge.slnx -c Release`.
 - [ ] Run `git diff --check`.
-- [ ] Confirm `TabOutline` remains `Margin="2,5,2,5"`, `BorderThickness="2"`, `Padding="11,0"` and visually has all four sides.
+- [ ] Confirm `TabOutline` remains `Margin="2,7,2,7"`, `BorderThickness="2"`, `Padding="11,0"` and visually has all four sides.
