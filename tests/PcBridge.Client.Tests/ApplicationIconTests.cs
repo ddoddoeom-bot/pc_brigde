@@ -1,5 +1,6 @@
 using PcBridge.Client.Services;
 using PcBridge.Client.Distribution;
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Imaging;
 using System.Reflection;
@@ -70,7 +71,7 @@ public sealed class ApplicationIconTests
         Assert.Equal(productVersion.ToString(), informationalVersion);
         Assert.Equal("0.0.0.0", manifest.Descendants().Single(element => element.Name.LocalName == "assemblyIdentity").Attribute("version")?.Value);
         Assert.Equal("$(var.ProductVersion)", installer.Descendants().Single(element => element.Name.LocalName == "Package").Attribute("Version")?.Value);
-        Assert.Contains("ProductVersion=$(PcBridgeVersion)", installerProject.Descendants("DefineConstants").Single().Value, StringComparison.Ordinal);
+        Assert.Contains("ProductVersion=$(PcBridgeInstallerVersion)", installerProject.Descendants("DefineConstants").Single().Value, StringComparison.Ordinal);
     }
 
     [Fact]
@@ -79,6 +80,46 @@ public sealed class ApplicationIconTests
         var assembly = typeof(BridgeIconLoader).Assembly;
         var version = assembly.GetName().Version!;
         Assert.Equal($"버전 {version.Major}.{version.Minor}", AppVersionInfo.GetDisplayText(assembly));
+    }
+
+    [Fact]
+    public async Task Installer_version_scheme_migration_stays_above_legacy_without_enabling_downgrades()
+    {
+        var root = FindWorkspaceRoot();
+        var installer = XDocument.Load(Path.Combine(root, "installer", "PcBridge.Installer", "Package.wxs"));
+        var installerProjectPath = Path.Combine(root, "installer", "PcBridge.Installer", "PcBridge.Installer.wixproj");
+        var installerVersionText = await GetMsBuildPropertyAsync(installerProjectPath, "PcBridgeInstallerVersion");
+        var latestLegacyInstallerVersion = new Version(1, 0, 2);
+        var majorUpgrade = installer.Descendants().Single(element => element.Name.LocalName == "MajorUpgrade");
+
+        Assert.False(string.IsNullOrWhiteSpace(installerVersionText));
+        Assert.True(Version.Parse(installerVersionText) > latestLegacyInstallerVersion);
+        Assert.NotEqual("yes", majorUpgrade.Attribute("AllowDowngrades")?.Value);
+    }
+
+    private static async Task<string> GetMsBuildPropertyAsync(string projectPath, string propertyName)
+    {
+        var startInfo = new ProcessStartInfo("dotnet")
+        {
+            RedirectStandardOutput = true,
+            RedirectStandardError = true,
+            UseShellExecute = false,
+            CreateNoWindow = true
+        };
+        startInfo.ArgumentList.Add("msbuild");
+        startInfo.ArgumentList.Add(projectPath);
+        startInfo.ArgumentList.Add("-nologo");
+        startInfo.ArgumentList.Add($"-getProperty:{propertyName}");
+
+        using var process = Process.Start(startInfo)
+            ?? throw new InvalidOperationException("MSBuild 속성 확인 프로세스를 시작하지 못했습니다.");
+        var outputTask = process.StandardOutput.ReadToEndAsync();
+        var errorTask = process.StandardError.ReadToEndAsync();
+        await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
+        var output = (await outputTask).Trim();
+        var error = await errorTask;
+        Assert.True(process.ExitCode == 0, $"MSBuild exit {process.ExitCode}\n{output}\n{error}");
+        return output;
     }
 
     private static byte[] ToPng(Icon icon)

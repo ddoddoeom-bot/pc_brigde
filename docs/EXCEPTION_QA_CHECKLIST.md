@@ -118,16 +118,18 @@
 - [x] 재인증된 동일 세션에서 A→B와 B→A를 각각 수동 수락하고 SHA-256 일치를 확인한다.
 - [x] 설정 화면의 표시 버전과 EXE/MSI 버전이 단일 속성에서 파생된다.
 - [x] 실제 WPF 설정 화면에서 `버전 0.3`, 전체 탭 스트로크, 아이콘을 확인하고 창 종료 후 프로세스가 정상 종료됨을 확인했다.
-- [x] 전체 Release 테스트 207/207 통과: Core 75, Client 125, Server 7.
+- [x] 전체 Release 테스트 208/208 통과: Core 75, Client 126, Server 7.
 - [x] Release 빌드 경고 0, 오류 0.
-- [x] 포터블·설치형 ProductVersion `0.3.0`, FileVersion `0.3.0.0`, MSI ProductVersion `0.3.0` 일치.
+- [x] 포터블·설치형 앱 ProductVersion `0.3.0`, FileVersion `0.3.0.0`; MSI 호환 버전은 같은 원본에서 `1.3.0`으로 파생.
+- [x] 기존 MSI `1.0.0` 위에 v0.3 MSI를 실제 무인 설치해 종료 코드 0과 기존 제품 교체 확인.
+- [x] 설치 전후 인증 데이터 316개 파일의 합산 SHA-256 `23A43748FC1CC1BF7196DF138FF523F577E0089FB26ADDD3E4B052EBDA344797` 일치.
 - [x] 포터블 ZIP의 EXE 1개, `.pcbridge`·`다운로드`·server/relay 0개, ZIP 내부 EXE와 게시 폴더 EXE 해시 일치.
 
 최종 v0.3 산출물:
 
 - 포터블 EXE SHA-256: `420D0309279E3F97D47E702283CC20210A5BDB4342E941DA98F8ABDE65A8F1B0`
 - 포터블 ZIP SHA-256: `1845F0B473C4127D26BD01551BA1D710CB619DD414B61E435CDED8FF777FCF03`
-- MSI SHA-256: `D73A91253826DDD1AB029C0FB5848D789424222D975FBA913B4F63BA215741AB`
+- MSI SHA-256: `936B5E2BFD996670B1ADBFA84CA82DC14A6B3551B11F257A3B76C8BFAB02B16B`
 
 남은 실환경 위험은 두 물리 네트워크 사이의 장시간 대용량 전송, 전송 중 실제 네트워크 단절, 디스크 공간 부족이다. 자동화된 동일 프로세스 내 실제 PeerJS 경로와 파일 무결성은 통과했지만 이 세 항목은 배포 전 물리 PC 스모크 테스트가 필요하다.
 

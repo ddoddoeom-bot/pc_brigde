@@ -136,6 +136,6 @@
 - [ ] `dotnet build PcBridge.slnx -c Release`로 경고와 오류를 확인한다.
 - [ ] 현재 0.3을 증가시키지 않는 개별 포터블·설치 게시 스크립트를 실행한다.
 - [ ] ZIP에 실행 파일 하나와 P2P 자산만 있고 vault/다운로드/서버 파일이 없는지 확인한다.
-- [ ] EXE product/file version과 MSI ProductVersion이 0.3 계열로 일치하는지 실제 산출물에서 읽는다.
+- [x] EXE product/file version이 0.3 계열이고 MSI 호환 버전 1.3.0이 같은 원본에서 파생되는지 실제 산출물에서 읽는다.
 - [ ] UI harness 또는 실제 앱 렌더로 설정 카드의 `버전 0.3`, 기존 탭 스트로크, 아이콘과 테마가 깨지지 않았는지 확인한다.
 - [ ] QA·README에 자동 재연결, 종료 안전성, 버전 배포 절차와 검증 결과를 기록한다.

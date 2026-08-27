@@ -116,7 +116,7 @@ dotnet test .\PcBridge.slnx -c Release
 
 완성물은 `artifacts/PCBridge-Portable`, `artifacts/PCBridge-Portable.zip`, `artifacts/PCBridge-Installed`, `artifacts/PCBridge-Setup.msi`로 생성됩니다. 포터블 게시 스크립트는 기존 폴더의 `.pcbridge`와 `다운로드`를 보존합니다. ZIP과 MSI에는 인증정보·기존 다운로드·중계 또는 서버 실행 파일을 넣지 않습니다.
 
-현재 제품 버전의 단일 원본은 `Directory.Build.props`이며 설정 화면에는 `버전 0.3`으로 표시됩니다. 위의 개별 게시 스크립트는 현재 버전을 유지합니다. 다음 공식 릴리스를 만들 때는 아래 명령 하나를 사용하며, 버전을 한 번만 0.1 올린 뒤 포터블 ZIP과 MSI를 같은 버전으로 생성합니다.
+현재 제품 버전의 단일 원본은 `Directory.Build.props`이며 설정 화면에는 `버전 0.3`으로 표시됩니다. 이전 1.x 설치본에서 바로 갱신할 수 있도록 MSI 내부 호환 버전은 같은 원본에서 `1.3.0`으로 자동 파생됩니다. 이는 설치 순서 판정용이며 앱과 EXE의 제품 버전은 `0.3.0`입니다. 위의 개별 게시 스크립트는 현재 버전을 유지합니다. 다음 공식 릴리스를 만들 때는 아래 명령 하나를 사용하며, 앱 버전을 한 번만 0.1 올린 뒤 포터블 ZIP과 MSI를 함께 생성합니다.
 
 ```powershell
 .\scripts\publish-release.ps1

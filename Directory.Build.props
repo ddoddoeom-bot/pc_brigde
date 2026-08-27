@@ -1,6 +1,7 @@
 <Project>
   <PropertyGroup>
     <PcBridgeVersion>0.3.0</PcBridgeVersion>
+    <PcBridgeInstallerVersion>$([MSBuild]::Add(1, $([System.Version]::Parse('$(PcBridgeVersion)').Major))).$([System.Version]::Parse('$(PcBridgeVersion)').Minor).$([System.Version]::Parse('$(PcBridgeVersion)').Build)</PcBridgeInstallerVersion>
     <Version>$(PcBridgeVersion)</Version>
     <AssemblyVersion>$(PcBridgeVersion).0</AssemblyVersion>
     <FileVersion>$(PcBridgeVersion).0</FileVersion>
