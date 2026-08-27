@@ -37,6 +37,25 @@ public sealed class MainWindowLayoutTests
         Assert.Contains("BundleSummaryText", source, StringComparison.Ordinal);
         Assert.Contains("개발자 피드백", source, StringComparison.Ordinal);
         Assert.Contains("ddoddoeom@gmail.com", source, StringComparison.Ordinal);
+        Assert.Contains("VersionDisplayText", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Header_logo_stays_prominent_in_compact_and_main_chrome()
+    {
+        var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
+        var logoSizes = document
+            .Descendants()
+            .Where(element =>
+                element.Name.LocalName == "Image" &&
+                element.Attribute("Source")?.Value.EndsWith("/Assets/PCBridge.ico", StringComparison.Ordinal) == true)
+            .Select(element => double.Parse(element.Attribute("Width")?.Value ?? "0"))
+            .OrderBy(width => width)
+            .ToArray();
+
+        Assert.Equal(3, logoSizes.Length);
+        Assert.All(logoSizes.Take(2), width => Assert.True(width >= 34, $"Compact header logo was only {width}px."));
+        Assert.True(logoSizes[2] >= 44, $"Main header logo was only {logoSizes[2]}px.");
     }
 
     [Fact]

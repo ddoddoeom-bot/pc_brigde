@@ -1,7 +1,7 @@
 <Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
   <Package Name="PC Bridge"
            Manufacturer="PC Bridge"
-           Version="1.0.2"
+           Version="$(var.ProductVersion)"
            UpgradeCode="93561B30-5A5D-4F0D-899E-D2B4241DC73E"
            Scope="perUser"
            Compressed="yes">

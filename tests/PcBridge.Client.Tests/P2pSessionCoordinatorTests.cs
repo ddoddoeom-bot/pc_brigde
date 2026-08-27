@@ -497,6 +497,45 @@ public sealed class P2pSessionCoordinatorTests
         Assert.Contains("제어 메시지 송신 실패", (await failed.Task).ErrorMessage);
     }
 
+    [Fact]
+    public async Task Dispose_awaits_the_trusted_peer_monitor_after_cancelling_its_connection_attempt()
+    {
+        using var localIdentity = P2pIdentity.Create();
+        using var remoteIdentity = P2pIdentity.Create();
+        var localId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var remoteId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        var trusted = Trusted(remoteId, "학원 PC", remoteIdentity);
+        var transport = new FakeP2pTransport
+        {
+            ConnectStarted = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
+            ConnectGate = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously),
+            ConnectCancellationRelease = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously)
+        };
+        var coordinator = CreateAutoConnectingCoordinator(
+            transport,
+            retryDelays: [TimeSpan.Zero],
+            sustainedRetryDelay: TimeSpan.FromMinutes(1));
+        await coordinator.StartAsync(Profile("집 PC", localIdentity, trusted, localId), 1);
+        await transport.ConnectStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        try
+        {
+            var disposeTask = coordinator.DisposeAsync().AsTask();
+            await WaitUntilAsync(
+                () => transport.ConnectCancellationObserved,
+                "종료 토큰이 진행 중 연결 시도에 전달되지 않았습니다.");
+
+            Assert.False(disposeTask.IsCompleted);
+            transport.ConnectCancellationRelease.TrySetResult();
+            await disposeTask.WaitAsync(TimeSpan.FromSeconds(2));
+        }
+        finally
+        {
+            transport.ConnectGate.TrySetResult();
+            transport.ConnectCancellationRelease.TrySetResult();
+        }
+    }
+
     private static P2pSessionCoordinator CreateCoordinator(FakeP2pTransport transport) =>
         new(transport, new P2pSessionCoordinatorOptions(
             P2pTransportOptions.Default,

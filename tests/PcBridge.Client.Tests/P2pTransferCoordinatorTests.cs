@@ -451,6 +451,47 @@ public sealed class P2pTransferCoordinatorTests : IDisposable
         Assert.Equal(offer.TransferId, requested.Offer.TransferId);
     }
 
+    [Fact]
+    public async Task Dispose_cancels_and_awaits_an_active_send_without_reporting_a_background_error()
+    {
+        var context = CreateContext();
+        var data = CreateData(DirectTransferSession.ChunkSize);
+        var source = Path.Combine(_root, "종료중전송.bin");
+        await File.WriteAllBytesAsync(source, data);
+        context.Transport.SendChunkStarted = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        context.Transport.SendChunkGate = new TaskCompletionSource(
+            TaskCreationOptions.RunContinuationsAsynchronously);
+        var backgroundErrors = new List<P2pBackgroundErrorEventArgs>();
+        context.Coordinator.BackgroundError += (_, args) => backgroundErrors.Add(args);
+
+        var handle = await context.Coordinator.OfferAsync(context.Peer, Prepared(source, data));
+        context.Session.Deliver(
+            handle.ConnectionId,
+            context.Peer,
+            P2pTransferMessageKinds.Decision,
+            new TransferDecision(handle.TransferId, true));
+        context.Session.Deliver(
+            handle.ConnectionId,
+            context.Peer,
+            P2pTransferMessageKinds.Resume,
+            new TransferResume(handle.TransferId, 0));
+        await context.Transport.SendChunkStarted.Task.WaitAsync(TimeSpan.FromSeconds(2));
+
+        try
+        {
+            await context.Coordinator.DisposeAsync().AsTask().WaitAsync(TimeSpan.FromSeconds(2));
+
+            Assert.True(context.Transport.SendChunkCancellationObserved);
+            Assert.Empty(backgroundErrors);
+            Assert.Empty(context.Transport.SentChunks);
+        }
+        finally
+        {
+            context.Transport.SendChunkGate.TrySetResult();
+        }
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root))

@@ -21,6 +21,8 @@ public partial class MainWindow : Window
     private readonly MainViewModel _viewModel;
     private readonly TrayWindowController _trayWindow;
     private readonly List<string> _selectedPaths = [];
+    private bool _closingAfterCleanup;
+    private bool _cleanupInProgress;
 
     public MainWindow()
     {
@@ -215,9 +217,20 @@ public partial class MainWindow : Window
         }
     }
 
-    private void Window_Closing(object? sender, CancelEventArgs e)
+    private async void Window_Closing(object? sender, CancelEventArgs e)
     {
+        if (_closingAfterCleanup)
+        {
+            _trayWindow.Dispose();
+            return;
+        }
+
+        e.Cancel = true;
+        if (_cleanupInProgress) return;
+        _cleanupInProgress = true;
+        await _viewModel.DisposeAsync();
         _trayWindow.Dispose();
-        _viewModel.Dispose();
+        _closingAfterCleanup = true;
+        Close();
     }
 }

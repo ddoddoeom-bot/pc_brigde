@@ -18,8 +18,15 @@ internal sealed class FakeP2pTransport : IP2pTransport
     public List<(string ConnectionId, Guid TransferId, long Sequence, long Offset, byte[] Data)> SentChunks { get; } = [];
     public P2pTransportOptions? StartedOptions { get; private set; }
     public TaskCompletionSource? StartGate { get; set; }
+    public TaskCompletionSource? ConnectGate { get; set; }
+    public TaskCompletionSource? ConnectStarted { get; set; }
+    public TaskCompletionSource? ConnectCancellationRelease { get; set; }
+    public TaskCompletionSource? SendChunkGate { get; set; }
+    public TaskCompletionSource? SendChunkStarted { get; set; }
     public Exception? SendControlException { get; set; }
     public Exception? SendChunkException { get; set; }
+    public bool SendChunkCancellationObserved { get; private set; }
+    public bool ConnectCancellationObserved { get; private set; }
 
     public Task StartAsync(nint parentWindow, P2pTransportOptions options, CancellationToken ct = default)
     {
@@ -33,10 +40,24 @@ internal sealed class FakeP2pTransport : IP2pTransport
         return Task.CompletedTask;
     }
 
-    public Task ConnectAsync(string connectionId, string remotePeerId, CancellationToken ct = default)
+    public async Task ConnectAsync(string connectionId, string remotePeerId, CancellationToken ct = default)
     {
         Connections.Enqueue((connectionId, remotePeerId));
-        return Task.CompletedTask;
+        ConnectStarted?.TrySetResult();
+        if (ConnectGate is null) return;
+        try
+        {
+            await ConnectGate.Task.WaitAsync(ct);
+        }
+        catch (OperationCanceledException) when (ct.IsCancellationRequested)
+        {
+            ConnectCancellationObserved = true;
+            if (ConnectCancellationRelease is not null)
+            {
+                await ConnectCancellationRelease.Task;
+            }
+            throw;
+        }
     }
 
     public Task SendControlAsync(string connectionId, object message, CancellationToken ct = default)
@@ -51,7 +72,7 @@ internal sealed class FakeP2pTransport : IP2pTransport
         return Task.CompletedTask;
     }
 
-    public Task SendChunkAsync(
+    public async Task SendChunkAsync(
         string connectionId,
         Guid transferId,
         long sequence,
@@ -61,10 +82,22 @@ internal sealed class FakeP2pTransport : IP2pTransport
     {
         if (SendChunkException is not null)
         {
-            return Task.FromException(SendChunkException);
+            throw SendChunkException;
+        }
+        SendChunkStarted?.TrySetResult();
+        if (SendChunkGate is not null)
+        {
+            try
+            {
+                await SendChunkGate.Task.WaitAsync(ct);
+            }
+            catch (OperationCanceledException) when (ct.IsCancellationRequested)
+            {
+                SendChunkCancellationObserved = true;
+                throw;
+            }
         }
         SentChunks.Add((connectionId, transferId, sequence, offset, data.ToArray()));
-        return Task.CompletedTask;
     }
 
     public Task CloseConnectionAsync(string connectionId, CancellationToken ct = default) =>

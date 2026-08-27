@@ -150,9 +150,32 @@
 
 ### v1.0.2 최종 산출물
 
-- 포터블 EXE SHA-256: `9C7CF4B39AA880DE9DEFA3BBF30A2DBA6F68AC734541610E5CF232D7A19F8CDA`
-- 포터블 ZIP SHA-256: `6FF9E64CA01B9E25D8635834E462A30C7C28A03CA37D74F2E77EEE610DB3799F`
-- 설치형 EXE SHA-256: `FF81D8ECD260C2F7CD39DFE0A1EB3EEF600D0E68972CC39D58A979975A3347B2`
-- MSI SHA-256: `6E38E792B05DFF3C8212EA54249C6AA5540B857E088073DFF1EDF6B69401C08C`
+- 포터블 EXE SHA-256: `175EDB0756E356732D568230E806A7AEE9CC9D1D52D683BD94C7962F2DAF7048`
+- 포터블 ZIP SHA-256: `C27B4BA66C552B7DA3D65E648D7A274AA6AAB74FE00F9C85EE1C246C439BC521`
+- 설치형 EXE SHA-256: `ED1B5EA29060CB5BCF4E77853C959340373A9410AC5FE55D73A3E0E84529FBE2`
+- MSI SHA-256: `63D9FB98B3A7771B07BD9385E5D8650098DDBAAF38A179A86CF199456A4CD51B`
 - ZIP 검사: EXE 1개, `.pcbridge`·`다운로드`·server/relay 0개, ZIP 내부 EXE와 표준 포터블 EXE 해시 일치
 - MSI 검사: ProductName `PC Bridge`, ProductVersion `1.0.2`
+# v0.3 종료·재접속·버전 관리 완료
+
+- [x] 전송 중 잠금·창 종료 시 모든 송수신 작업을 취소하고 기다린 뒤 세션 종료
+- [x] 신뢰 PC 재탐색 작업 취소를 기다려 종료 뒤 백그라운드 작업이 남지 않게 처리
+- [x] 프로필 보관소 저장을 직렬화하고 종료 시 마지막 저장까지 대기
+- [x] 서로 다른 두 암호화 보관소를 다시 열어 연결 코드 없이 상호 재인증
+- [x] 재접속 뒤 A→B·B→A 각각 받기 승인과 SHA-256 일치 자동 검증
+- [x] `Directory.Build.props`를 제품·파일·MSI·화면 버전의 단일 원본으로 통합
+- [x] 설정의 개발자 이메일 아래 `버전 0.3` 표시
+- [x] 공식 릴리스 한 번에만 0.1 증가하는 `publish-release.ps1` 추가
+- [x] 실제 WPF 설정 화면과 비동기 창 종료 확인
+- [ ] 두 물리 PC에서 128MiB 이상 왕복 전송, 네트워크 단절·복구, 신규 치명 로그 0건 확인
+
+다음 공식 릴리스는 `scripts/publish-release.ps1`을 사용한다. 이 명령은 현재 0.3을 0.4로 한 번만 올리고 포터블 ZIP과 MSI를 같은 버전으로 게시한다. 개별 게시 스크립트는 버전을 변경하지 않는다.
+
+v0.3 최종 산출물:
+
+- [x] 전체 Release 테스트 207/207, 빌드 경고 0·오류 0
+- [x] 포터블 EXE SHA-256 `420D0309279E3F97D47E702283CC20210A5BDB4342E941DA98F8ABDE65A8F1B0`
+- [x] 포터블 ZIP SHA-256 `1845F0B473C4127D26BD01551BA1D710CB619DD414B61E435CDED8FF777FCF03`
+- [x] MSI SHA-256 `D73A91253826DDD1AB029C0FB5848D789424222D975FBA913B4F63BA215741AB`
+- [x] ZIP 내부 EXE와 게시 폴더 EXE 해시 일치, 금지 항목 0개
+- [x] 포터블·설치형·MSI 버전 0.3.0 일치

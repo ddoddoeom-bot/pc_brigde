@@ -19,9 +19,12 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
     private readonly LocalHistoryRepository _history;
     private readonly TimeProvider _timeProvider;
     private readonly object _tasksSync = new();
+    private readonly object _disposeSync = new();
+    private readonly CancellationTokenSource _shutdown = new();
     private readonly HashSet<Task> _activeTasks = [];
     private readonly Dictionary<Guid, OutgoingTransfer> _outgoing = [];
     private readonly Dictionary<Guid, IncomingTransfer> _incoming = [];
+    private Task? _disposeTask;
     private bool _disposed;
 
     public P2pTransferCoordinator(
@@ -269,21 +272,30 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
 
     public ValueTask DisposeAsync()
     {
-        if (!_disposed)
+        lock (_disposeSync)
         {
-            _disposed = true;
-            _session.TrustedControlMessageReceived -= OnTrustedControlMessageReceived;
-            _transport.ChunkReceived -= OnChunkReceived;
-            foreach (var incoming in _incoming.Values)
-            {
-                incoming.Gate.Dispose();
-            }
-            foreach (var outgoing in _outgoing.Values)
-            {
-                outgoing.MarkTerminal();
-            }
+            return new ValueTask(_disposeTask ??= DisposeCoreAsync());
         }
-        return ValueTask.CompletedTask;
+    }
+
+    private async Task DisposeCoreAsync()
+    {
+        _disposed = true;
+        _session.TrustedControlMessageReceived -= OnTrustedControlMessageReceived;
+        _transport.ChunkReceived -= OnChunkReceived;
+        _shutdown.Cancel();
+
+        await WaitForIdleAsync();
+
+        foreach (var incoming in _incoming.Values)
+        {
+            incoming.Gate.Dispose();
+        }
+        foreach (var outgoing in _outgoing.Values)
+        {
+            outgoing.MarkTerminal();
+        }
+        _shutdown.Dispose();
     }
 
     private void OnTrustedControlMessageReceived(
@@ -498,7 +510,7 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
 
     private async Task ReceiveChunkAsync(IncomingTransfer incoming, P2pChunkEventArgs args)
     {
-        await incoming.Gate.WaitAsync();
+        await incoming.Gate.WaitAsync(_shutdown.Token);
         try
         {
             var header = new TransferChunkHeader(
@@ -516,7 +528,7 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
                 args.TransferId,
                 args.Offset,
                 args.Data,
-                CancellationToken.None);
+                _shutdown.Token);
             var newOffset = args.Offset + args.Data.Length;
             incoming.Session.RecordDiskWrite(newOffset);
             incoming.Estimator.AddSample(newOffset, _timeProvider.GetUtcNow());
@@ -529,13 +541,18 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
                 await _session.SendTrustedControlAsync(
                     incoming.Peer.DeviceId,
                     P2pTransferMessageKinds.Ack,
-                    new TransferAck(args.TransferId, newOffset));
+                    new TransferAck(args.TransferId, newOffset),
+                    _shutdown.Token);
             }
 
             if (incoming.Session.State == DirectTransferState.Verifying)
             {
-                await CompleteIncomingAsync(incoming, CancellationToken.None);
+                await CompleteIncomingAsync(incoming, _shutdown.Token);
             }
+        }
+        catch (OperationCanceledException) when (_disposed)
+        {
+            // Normal application shutdown preserves the partial file for a later resume.
         }
         catch (Exception exception)
         {
@@ -616,8 +633,8 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
             var sequence = offset / DirectTransferSession.ChunkSize;
             while (!outgoing.Cancelled)
             {
-                await outgoing.WaitForSendWindowAsync();
-                var read = await stream.ReadAsync(buffer);
+                await outgoing.WaitForSendWindowAsync(_shutdown.Token);
+                var read = await stream.ReadAsync(buffer, _shutdown.Token);
                 if (read == 0)
                 {
                     break;
@@ -628,11 +645,16 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
                     outgoing.Offer.TransferId,
                     sequence++,
                     outgoing.SentOffset,
-                    buffer.AsMemory(0, read));
+                    buffer.AsMemory(0, read),
+                    _shutdown.Token);
                 outgoing.SentOffset += read;
                 outgoing.Estimator.AddSample(outgoing.SentOffset, _timeProvider.GetUtcNow());
                 RaiseChanged(outgoing, "Send", P2pTransferStatus.Transferring, outgoing.Estimator.Snapshot);
             }
+        }
+        catch (OperationCanceledException) when (_disposed)
+        {
+            // Normal application shutdown.
         }
         catch (Exception exception)
         {
@@ -793,7 +815,7 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
             Interlocked.Exchange(ref _payloadUse, null)?.Dispose();
         }
 
-        public async Task WaitForSendWindowAsync()
+        public async Task WaitForSendWindowAsync(CancellationToken ct)
         {
             while (!Cancelled && SentOffset - AcknowledgedOffset >= MaximumUnacknowledgedBytes)
             {
@@ -806,7 +828,7 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
                     }
                     wait = _ackPulse.Task;
                 }
-                await wait;
+                await wait.WaitAsync(ct);
             }
         }
 

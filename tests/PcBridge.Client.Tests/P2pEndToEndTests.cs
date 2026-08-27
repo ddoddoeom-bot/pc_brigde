@@ -247,6 +247,167 @@ public sealed class P2pEndToEndTests
         }
     }
 
+    [Fact]
+    [Trait("Category", "Internet")]
+    public async Task Trusted_profiles_reloaded_from_two_vaults_reconnect_and_transfer_in_both_directions()
+    {
+        var testRoot = Path.Combine(Path.GetTempPath(), $"pcbridge-cold-vault-{Guid.NewGuid():N}");
+        var leftPaths = PortablePaths.Create(Path.Combine(testRoot, "left"));
+        var rightPaths = PortablePaths.Create(Path.Combine(testRoot, "right"));
+        using var leftIdentity = P2pIdentity.Create();
+        using var rightIdentity = P2pIdentity.Create();
+        var leftBase = Profile("집 PC", leftIdentity);
+        var rightBase = Profile("학원 PC", rightIdentity);
+        const string leftPin = "12345678";
+        const string rightPin = "87654321";
+        PortableProfile leftPairedProfile;
+        PortableProfile rightPairedProfile;
+
+        try
+        {
+            await using (var left = await StaSessionHost.StartAsync(leftBase, leftPaths))
+            await using (var right = await StaSessionHost.StartAsync(rightBase, rightPaths))
+            {
+                var requestReady = NewCompletionSource<PairingRequestedEventArgs>();
+                var leftTrusted = NewCompletionSource<PortableProfile>();
+                var rightTrusted = NewCompletionSource<PortableProfile>();
+                left.Session.PairingRequested += (_, args) => requestReady.TrySetResult(args);
+                left.Session.ProfileChanged += (_, args) => leftTrusted.TrySetResult(args.Profile);
+                right.Session.ProfileChanged += (_, args) => rightTrusted.TrySetResult(args.Profile);
+
+                var pairing = await left.InvokeAsync(session => session.CreatePairingAsync());
+                await right.InvokeAsync(session => session.JoinPairingAsync(pairing.Code));
+                var request = await requestReady.Task.WaitAsync(TimeSpan.FromSeconds(45));
+                await left.InvokeAsync(session => session.ApprovePairingAsync(request.RequestId));
+                leftPairedProfile = await leftTrusted.Task.WaitAsync(TimeSpan.FromSeconds(45));
+                rightPairedProfile = await rightTrusted.Task.WaitAsync(TimeSpan.FromSeconds(45));
+
+                await PortableVault.CreateAsync(leftPaths.VaultFile, leftPin, leftPairedProfile);
+                await PortableVault.CreateAsync(rightPaths.VaultFile, rightPin, rightPairedProfile);
+            }
+
+            var leftReloaded = await PortableVault.UnlockAsync(leftPaths.VaultFile, leftPin);
+            var rightReloaded = await PortableVault.UnlockAsync(rightPaths.VaultFile, rightPin);
+            Assert.Contains(rightReloaded.DeviceId, leftReloaded.TrustedPeers!.Keys);
+            Assert.Contains(leftReloaded.DeviceId, rightReloaded.TrustedPeers!.Keys);
+
+            await using var restartedLeft = await StaSessionHost.StartAsync(
+                leftReloaded,
+                leftPaths,
+                autoConnectTrustedPeers: true);
+            await Task.Delay(750);
+            await using var restartedRight = await StaSessionHost.StartAsync(
+                rightReloaded,
+                rightPaths,
+                autoConnectTrustedPeers: true);
+            await WaitForMutualAuthenticationAsync(
+                restartedLeft,
+                restartedRight,
+                leftReloaded.DeviceId,
+                rightReloaded.DeviceId);
+
+            await using var leftTransfers = new P2pTransferCoordinator(
+                restartedLeft.Session,
+                restartedLeft.Transport,
+                new PartialTransferStore(leftPaths, _ => null),
+                new LocalHistoryRepository(leftPaths.HistoryFile));
+            await using var rightTransfers = new P2pTransferCoordinator(
+                restartedRight.Session,
+                restartedRight.Transport,
+                new PartialTransferStore(rightPaths, _ => null),
+                new LocalHistoryRepository(rightPaths.HistoryFile));
+
+            await TransferAndVerifyAsync(
+                leftTransfers,
+                rightTransfers,
+                leftReloaded,
+                rightReloaded,
+                leftPaths,
+                "집에서-학원으로.bin",
+                512 * 1024);
+            await TransferAndVerifyAsync(
+                rightTransfers,
+                leftTransfers,
+                rightReloaded,
+                leftReloaded,
+                rightPaths,
+                "학원에서-집으로.bin",
+                768 * 1024);
+        }
+        finally
+        {
+            await DeleteWebViewDataEventuallyAsync(testRoot);
+        }
+    }
+
+    private static async Task TransferAndVerifyAsync(
+        P2pTransferCoordinator sender,
+        P2pTransferCoordinator receiver,
+        PortableProfile senderProfile,
+        PortableProfile receiverProfile,
+        PortablePaths senderPaths,
+        string fileName,
+        int length)
+    {
+        var expected = new byte[length];
+        for (var index = 0; index < expected.Length; index++)
+            expected[index] = (byte)((index * 43 + length) % 251);
+        var sourcePath = Path.Combine(senderPaths.BaseDirectory, fileName);
+        await File.WriteAllBytesAsync(sourcePath, expected);
+        var manifest = new TransferManifestDto(
+            fileName,
+            expected.LongLength,
+            Convert.ToHexString(SHA256.HashData(expected)),
+            [new TransferFileDto(fileName, expected.LongLength)]);
+        var incomingRequest = NewCompletionSource<IncomingTransferRequestedEventArgs>();
+        var senderCompleted = NewCompletionSource<P2pTransferChangedEventArgs>();
+        var receiverCompleted = NewCompletionSource<P2pTransferChangedEventArgs>();
+        receiver.IncomingTransferRequested += OnIncoming;
+        sender.TransferChanged += OnSenderChanged;
+        receiver.TransferChanged += OnReceiverChanged;
+        try
+        {
+            var remotePeer = senderProfile.TrustedPeers![receiverProfile.DeviceId];
+            var handle = await sender.OfferAsync(
+                remotePeer,
+                new PreparedPayload(sourcePath, manifest, false));
+            var incoming = await incomingRequest.Task.WaitAsync(TimeSpan.FromSeconds(45));
+            Assert.Equal(handle.TransferId, incoming.Offer.TransferId);
+
+            await receiver.AcceptAsync(handle.TransferId);
+            var receiveResult = await receiverCompleted.Task.WaitAsync(TimeSpan.FromSeconds(90));
+            await senderCompleted.Task.WaitAsync(TimeSpan.FromSeconds(90));
+
+            Assert.NotNull(receiveResult.FinalPath);
+            Assert.Equal(
+                SHA256.HashData(expected),
+                SHA256.HashData(await File.ReadAllBytesAsync(receiveResult.FinalPath)));
+        }
+        finally
+        {
+            receiver.IncomingTransferRequested -= OnIncoming;
+            sender.TransferChanged -= OnSenderChanged;
+            receiver.TransferChanged -= OnReceiverChanged;
+        }
+
+        void OnIncoming(object? _, IncomingTransferRequestedEventArgs args) =>
+            incomingRequest.TrySetResult(args);
+
+        void OnSenderChanged(object? _, P2pTransferChangedEventArgs args)
+        {
+            if (args.Status == P2pTransferStatus.Completed) senderCompleted.TrySetResult(args);
+            if (args.Status == P2pTransferStatus.Failed)
+                senderCompleted.TrySetException(new InvalidOperationException(args.ErrorMessage));
+        }
+
+        void OnReceiverChanged(object? _, P2pTransferChangedEventArgs args)
+        {
+            if (args.Status == P2pTransferStatus.Completed) receiverCompleted.TrySetResult(args);
+            if (args.Status == P2pTransferStatus.Failed)
+                receiverCompleted.TrySetException(new InvalidOperationException(args.ErrorMessage));
+        }
+    }
+
     private static TrustedPeerProfile Trusted(PortableProfile profile, P2pIdentity identity) =>
         new(
             profile.DeviceId,

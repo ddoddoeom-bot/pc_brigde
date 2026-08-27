@@ -30,8 +30,10 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
     private readonly HashSet<string> _trustedConnectionsInFlight = [];
     private readonly object _trustedPeerMonitorSync = new();
     private readonly object _trustedConnectionSync = new();
+    private readonly object _disposeSync = new();
     private readonly CancellationTokenSource _shutdown = new();
     private P2pIdentity? _identity;
+    private Task? _disposeTask;
     private bool _started;
     private bool _disposed;
 
@@ -265,15 +267,31 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
         return true;
     }
 
-    public async ValueTask DisposeAsync()
+    public ValueTask DisposeAsync()
     {
-        if (_disposed)
+        lock (_disposeSync)
         {
-            return;
+            return new ValueTask(_disposeTask ??= DisposeCoreAsync());
         }
+    }
 
+    private async Task DisposeCoreAsync()
+    {
         _disposed = true;
         _shutdown.Cancel();
+        Task[] monitorTasks;
+        lock (_trustedPeerMonitorSync)
+        {
+            monitorTasks = _trustedPeerMonitors.Values.ToArray();
+        }
+        try
+        {
+            await Task.WhenAll(monitorTasks);
+        }
+        catch (OperationCanceledException) when (_shutdown.IsCancellationRequested)
+        {
+            // Normal session shutdown.
+        }
         lock (_trustedPeerMonitorSync)
         {
             _trustedPeerMonitors.Clear();

@@ -14,16 +14,20 @@ using System.Security.Cryptography;
 
 namespace PcBridge.Client.ViewModels;
 
-public sealed class MainViewModel : ObservableObject, IDisposable
+public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposable
 {
     private readonly PortablePaths _paths;
     private readonly string _hostKey;
     private readonly LocalHistoryRepository _historyRepository;
     private readonly PayloadPreparer _payloadPreparer;
     private readonly HashSet<DeviceSelectionViewModel> _trackedDevices = [];
+    private readonly SemaphoreSlim _p2pLifecycleGate = new(1, 1);
+    private readonly object _disposeSync = new();
     private PortableProfile? _profile;
     private P2pSessionCoordinator? _session;
     private P2pTransferCoordinator? _transfers;
+    private P2pRuntimeController? _runtime;
+    private ProfilePersistenceQueue? _profilePersistence;
     private NotificationService? _notifications;
     private string? _pin;
     private nint _windowHandle;
@@ -45,6 +49,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private TransferItemViewModel? _selectedHistory;
     private int _failedPinAttempts;
     private DateTimeOffset? _pinLockedUntil;
+    private Task? _disposeTask;
     private bool _disposed;
 
     public MainViewModel() : this(CreateRuntimeContext(), null)
@@ -151,6 +156,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     public PayloadPreparationViewModel Preparation { get; } = new();
     public IReadOnlyList<ThemeOptionViewModel> ThemeOptions { get; } =
         ThemePalette.All.Select(palette => new ThemeOptionViewModel(palette)).ToArray();
+    public string VersionDisplayText => AppVersionInfo.DisplayText;
 
     public AsyncCommand RefreshCommand { get; }
     public AsyncCommand CreateOwnedSpaceCommand { get; }
@@ -357,6 +363,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             HasVault = true;
             NeedsLegacyMigration = false;
             _pin = pin;
+            _profilePersistence = CreateProfilePersistenceQueue(pin);
             _profile = profile;
             ApplyTheme(profile.ThemeKey);
             IsUnlocked = true;
@@ -412,6 +419,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable
             _failedPinAttempts = 0;
             _pinLockedUntil = null;
             _pin = pin;
+            _profilePersistence = CreateProfilePersistenceQueue(pin);
             _profile = migration.Profile;
             ApplyTheme(migration.Profile.ThemeKey);
             ReceiveOnly = migration.Profile.ReceiveOnly;
@@ -618,7 +626,19 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     public void Dispose()
     {
-        if (_disposed) return;
+        DisposeAsync().AsTask().GetAwaiter().GetResult();
+    }
+
+    public ValueTask DisposeAsync()
+    {
+        lock (_disposeSync)
+        {
+            return new ValueTask(_disposeTask ??= DisposeCoreAsync());
+        }
+    }
+
+    private async Task DisposeCoreAsync()
+    {
         _disposed = true;
         Devices.CollectionChanged -= OnDevicesChanged;
         foreach (var device in _trackedDevices)
@@ -626,7 +646,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         _trackedDevices.Clear();
         try
         {
-            DisposeP2pAsync().GetAwaiter().GetResult();
+            await DisposeP2pAsync();
+            await FlushProfilePersistenceAsync();
         }
         catch (Exception exception)
         {
@@ -634,86 +655,122 @@ public sealed class MainViewModel : ObservableObject, IDisposable
         }
         _notifications?.Dispose();
         _notifications = null;
+        _profilePersistence = null;
         _pin = null;
     }
 
     private async Task StartP2pAsync(PortableProfile profile)
     {
+        ObjectDisposedException.ThrowIf(_disposed, this);
         if (_windowHandle == nint.Zero)
         {
             StatusMessage = "창 초기화를 기다리는 중입니다.";
             return;
         }
 
-        _isP2pReady = false;
-        RaiseCommandStates();
-        await DisposeP2pAsync();
-        Devices.Clear();
-        foreach (var peer in profile.TrustedPeers?.Values ?? [])
+        await _p2pLifecycleGate.WaitAsync();
+        try
         {
-            Devices.Add(new DeviceSelectionViewModel(peer));
+            await DisposeP2pCoreAsync();
+            ObjectDisposedException.ThrowIf(_disposed, this);
+            _isP2pReady = false;
+            RaiseCommandStates();
+            Devices.Clear();
+            foreach (var peer in profile.TrustedPeers?.Values ?? [])
+            {
+                Devices.Add(new DeviceSelectionViewModel(peer));
+            }
+            _notifications ??= new NotificationService();
+            _notifications.SoundsEnabled = profile.SoundsEnabled;
+
+            var transport = new WebView2P2pTransport();
+            var transportOptions = P2pTransportOptions.Default with
+            {
+                UserDataDirectory = _paths.WebViewDataDirectory,
+                EngineHtmlPath = Path.Combine(AppContext.BaseDirectory, "P2pAssets", "engine.html")
+            };
+            _session = new P2pSessionCoordinator(
+                transport,
+                P2pSessionCoordinatorOptions.Default with { TransportOptions = transportOptions });
+            _session.PairingRequested += OnPairingRequested;
+            _session.PairingUpdated += OnPairingUpdated;
+            _session.PeerPresenceChanged += OnPeerPresenceChanged;
+            _session.ProfileChanged += OnProfileChanged;
+
+            _transfers = new P2pTransferCoordinator(
+                _session,
+                transport,
+                new PartialTransferStore(_paths),
+                _historyRepository);
+            _transfers.IncomingTransferRequested += OnIncomingTransferRequested;
+            _transfers.TransferChanged += OnTransferChanged;
+            _transfers.BackgroundError += OnTransferBackgroundError;
+            _runtime = new P2pRuntimeController(_transfers, _session);
+
+            P2pStatus = "P2P: 연결 중";
+            StatusMessage = "신호 서비스에 장치 정보를 등록하고 있습니다.";
+            await _session.StartAsync(profile, _windowHandle);
+            if (_profile?.OwnedSpace is not null)
+                _session.ApplyOwnedSpace(_profile.OwnedSpace);
+            await LoadHistoryAsync();
+            _isP2pReady = true;
+            RaiseCommandStates();
+            P2pStatus = "P2P: 연결됨";
+            StatusMessage = $"{profile.DisplayName} · 파일 전송 준비 완료";
+            OnPropertyChanged(nameof(DeviceDisplayName));
+            OnPropertyChanged(nameof(SignalServiceUrl));
         }
-        _notifications ??= new NotificationService();
-        _notifications.SoundsEnabled = profile.SoundsEnabled;
-
-        var transport = new WebView2P2pTransport();
-        var transportOptions = P2pTransportOptions.Default with
+        finally
         {
-            UserDataDirectory = _paths.WebViewDataDirectory,
-            EngineHtmlPath = Path.Combine(AppContext.BaseDirectory, "P2pAssets", "engine.html")
-        };
-        _session = new P2pSessionCoordinator(
-            transport,
-            P2pSessionCoordinatorOptions.Default with { TransportOptions = transportOptions });
-        _session.PairingRequested += OnPairingRequested;
-        _session.PairingUpdated += OnPairingUpdated;
-        _session.PeerPresenceChanged += OnPeerPresenceChanged;
-        _session.ProfileChanged += OnProfileChanged;
-
-        _transfers = new P2pTransferCoordinator(
-            _session,
-            transport,
-            new PartialTransferStore(_paths),
-            _historyRepository);
-        _transfers.IncomingTransferRequested += OnIncomingTransferRequested;
-        _transfers.TransferChanged += OnTransferChanged;
-        _transfers.BackgroundError += OnTransferBackgroundError;
-
-        P2pStatus = "P2P: 연결 중";
-        StatusMessage = "신호 서비스에 장치 정보를 등록하고 있습니다.";
-        await _session.StartAsync(profile, _windowHandle);
-        if (_profile?.OwnedSpace is not null)
-            _session.ApplyOwnedSpace(_profile.OwnedSpace);
-        await LoadHistoryAsync();
-        _isP2pReady = true;
-        RaiseCommandStates();
-        P2pStatus = "P2P: 연결됨";
-        StatusMessage = $"{profile.DisplayName} · 파일 전송 준비 완료";
-        OnPropertyChanged(nameof(DeviceDisplayName));
-        OnPropertyChanged(nameof(SignalServiceUrl));
+            _p2pLifecycleGate.Release();
+        }
     }
 
     private async Task DisposeP2pAsync()
     {
+        await _p2pLifecycleGate.WaitAsync();
+        try
+        {
+            await DisposeP2pCoreAsync();
+        }
+        finally
+        {
+            _p2pLifecycleGate.Release();
+        }
+    }
+
+    private async Task DisposeP2pCoreAsync()
+    {
         _isP2pReady = false;
         CreatePairingCommand.RaiseCanExecuteChanged();
         JoinPairingCommand.RaiseCanExecuteChanged();
-        if (_transfers is not null)
+        var transfers = _transfers;
+        var session = _session;
+        var runtime = _runtime;
+        _transfers = null;
+        _session = null;
+        _runtime = null;
+        if (transfers is not null)
         {
-            _transfers.IncomingTransferRequested -= OnIncomingTransferRequested;
-            _transfers.TransferChanged -= OnTransferChanged;
-            _transfers.BackgroundError -= OnTransferBackgroundError;
-            await _transfers.DisposeAsync();
-            _transfers = null;
+            transfers.IncomingTransferRequested -= OnIncomingTransferRequested;
+            transfers.TransferChanged -= OnTransferChanged;
+            transfers.BackgroundError -= OnTransferBackgroundError;
         }
-        if (_session is not null)
+        if (session is not null)
         {
-            _session.PairingRequested -= OnPairingRequested;
-            _session.PairingUpdated -= OnPairingUpdated;
-            _session.PeerPresenceChanged -= OnPeerPresenceChanged;
-            _session.ProfileChanged -= OnProfileChanged;
-            await _session.DisposeAsync();
-            _session = null;
+            session.PairingRequested -= OnPairingRequested;
+            session.PairingUpdated -= OnPairingUpdated;
+            session.PeerPresenceChanged -= OnPeerPresenceChanged;
+            session.ProfileChanged -= OnProfileChanged;
+        }
+        if (runtime is not null)
+        {
+            await runtime.DisposeAsync();
+        }
+        else
+        {
+            if (transfers is not null) await transfers.DisposeAsync();
+            if (session is not null) await session.DisposeAsync();
         }
     }
 
@@ -866,7 +923,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable
     private async Task LockAsync()
     {
         await DisposeP2pAsync();
+        await FlushProfilePersistenceAsync();
         _profile = null;
+        _profilePersistence = null;
         _pin = null;
         IsUnlocked = false;
         Devices.Clear();
@@ -1059,10 +1118,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable
 
     private Task PersistProfileAsync()
     {
-        if (_profile is null || _pin is null)
+        if (_profile is null || _profilePersistence is null)
             throw new InvalidOperationException("잠금 해제된 프로필이 없습니다.");
-        return PortableVault.CreateAsync(_paths.VaultFile, _pin, _profile);
+        return _profilePersistence.EnqueueAsync(_profile);
     }
+
+    private ProfilePersistenceQueue CreateProfilePersistenceQueue(string pin) =>
+        new((profile, ct) => PortableVault.CreateAsync(_paths.VaultFile, pin, profile, ct));
+
+    private Task FlushProfilePersistenceAsync() =>
+        _profilePersistence?.FlushAsync() ?? Task.CompletedTask;
 
     private void OpenDownloadFolder()
     {

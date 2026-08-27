@@ -1,5 +1,11 @@
 <Project>
   <PropertyGroup>
+    <PcBridgeVersion>0.3.0</PcBridgeVersion>
+    <Version>$(PcBridgeVersion)</Version>
+    <AssemblyVersion>$(PcBridgeVersion).0</AssemblyVersion>
+    <FileVersion>$(PcBridgeVersion).0</FileVersion>
+    <InformationalVersion>$(PcBridgeVersion)</InformationalVersion>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <LangVersion>12.0</LangVersion>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>

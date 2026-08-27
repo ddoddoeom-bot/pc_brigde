@@ -1,6 +1,8 @@
 using PcBridge.Client.Services;
+using PcBridge.Client.Distribution;
 using System.Drawing;
 using System.Drawing.Imaging;
+using System.Reflection;
 using System.Xml.Linq;
 
 namespace PcBridge.Client.Tests;
@@ -49,16 +51,34 @@ public sealed class ApplicationIconTests
     }
 
     [Fact]
-    public void Client_manifest_and_installer_share_the_1_0_2_distribution_version()
+    public void Client_assembly_and_installer_consume_the_shared_product_version()
     {
         var root = FindWorkspaceRoot();
+        var sharedProps = XDocument.Load(Path.Combine(root, "Directory.Build.props"));
         var clientProject = XDocument.Load(Path.Combine(root, "src", "PcBridge.Client", "PcBridge.Client.csproj"));
         var manifest = XDocument.Load(Path.Combine(root, "src", "PcBridge.Client", "app.manifest"));
         var installer = XDocument.Load(Path.Combine(root, "installer", "PcBridge.Installer", "Package.wxs"));
+        var installerProject = XDocument.Load(Path.Combine(root, "installer", "PcBridge.Installer", "PcBridge.Installer.wixproj"));
+        var assembly = typeof(BridgeIconLoader).Assembly;
+        var informationalVersion = assembly
+            .GetCustomAttribute<AssemblyInformationalVersionAttribute>()?
+            .InformationalVersion;
+        var productVersion = Version.Parse(sharedProps.Descendants("PcBridgeVersion").Single().Value);
 
-        Assert.Equal("1.0.2", clientProject.Descendants("Version").Single().Value);
-        Assert.Equal("1.0.2.0", manifest.Descendants().Single(element => element.Name.LocalName == "assemblyIdentity").Attribute("version")?.Value);
-        Assert.Equal("1.0.2", installer.Descendants().Single(element => element.Name.LocalName == "Package").Attribute("Version")?.Value);
+        Assert.Empty(clientProject.Descendants("Version"));
+        Assert.Equal(new Version(productVersion.Major, productVersion.Minor, productVersion.Build, 0), assembly.GetName().Version);
+        Assert.Equal(productVersion.ToString(), informationalVersion);
+        Assert.Equal("0.0.0.0", manifest.Descendants().Single(element => element.Name.LocalName == "assemblyIdentity").Attribute("version")?.Value);
+        Assert.Equal("$(var.ProductVersion)", installer.Descendants().Single(element => element.Name.LocalName == "Package").Attribute("Version")?.Value);
+        Assert.Contains("ProductVersion=$(PcBridgeVersion)", installerProject.Descendants("DefineConstants").Single().Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Settings_version_text_is_derived_from_assembly_metadata()
+    {
+        var assembly = typeof(BridgeIconLoader).Assembly;
+        var version = assembly.GetName().Version!;
+        Assert.Equal($"버전 {version.Major}.{version.Minor}", AppVersionInfo.GetDisplayText(assembly));
     }
 
     private static byte[] ToPng(Icon icon)
