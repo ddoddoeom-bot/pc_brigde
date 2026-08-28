@@ -57,13 +57,16 @@ try {
         "Microsoft.Web.WebView2.WinForms.xml",
         "Microsoft.Web.WebView2.Wpf.xml",
         $manualName,
-        "P2pAssets\engine.html",
-        "P2pAssets\peerjs.min.js",
         "P2pAssets\PEERJS-LICENSE.txt"
     )
     foreach ($relativePath in $requiredFiles) {
         if (-not (Test-Path -LiteralPath (Join-Path $publishWorking $relativePath) -PathType Leaf)) {
             throw "설치형 필수 파일이 게시되지 않았습니다: $relativePath"
+        }
+    }
+    foreach ($embeddedAssetName in @("engine.html", "peerjs.min.js")) {
+        if (Test-Path -LiteralPath (Join-Path $publishWorking "P2pAssets\$embeddedAssetName")) {
+            throw "P2P 실행 자산은 변조 방지를 위해 PCBridge.exe에 내장되어야 합니다: $embeddedAssetName"
         }
     }
     if (Get-ChildItem -LiteralPath $publishWorking -Recurse -Force | Where-Object {

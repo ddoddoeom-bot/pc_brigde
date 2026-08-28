@@ -686,8 +686,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             var transport = new WebView2P2pTransport();
             var transportOptions = P2pTransportOptions.Default with
             {
-                UserDataDirectory = _paths.WebViewDataDirectory,
-                EngineHtmlPath = Path.Combine(AppContext.BaseDirectory, "P2pAssets", "engine.html")
+                UserDataDirectory = _paths.WebViewDataDirectory
             };
             _session = new P2pSessionCoordinator(
                 transport,

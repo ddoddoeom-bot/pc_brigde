@@ -9,8 +9,7 @@ public sealed record P2pTransportOptions(
     string SignalPath,
     bool Secure,
     IReadOnlyList<string> IceServerUrls,
-    string UserDataDirectory,
-    string EngineHtmlPath)
+    string UserDataDirectory)
 {
     public static P2pTransportOptions Default { get; } = new(
         "0.peerjs.com",
@@ -18,8 +17,7 @@ public sealed record P2pTransportOptions(
         "/",
         true,
         DirectIcePolicy.StunUrls.ToArray(),
-        Path.Combine(AppContext.BaseDirectory, ".pcbridge", "webview"),
-        Path.Combine(AppContext.BaseDirectory, "P2pAssets", "engine.html"));
+        Path.Combine(AppContext.BaseDirectory, ".pcbridge", "webview"));
 }
 
 public enum P2pConnectionState

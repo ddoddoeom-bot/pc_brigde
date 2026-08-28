@@ -11,6 +11,7 @@ public sealed class WebView2P2pTransport : IP2pTransport
 {
     private const int ReceiveSlotCount = 4;
     private const int ChunkCapacity = 64 * 1024;
+    private const int MaximumWebMessageCharacters = 1024 * 1024;
     private static readonly TimeSpan EngineTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(30);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -62,13 +63,10 @@ public sealed class WebView2P2pTransport : IP2pTransport
                 throw new InvalidOperationException("Microsoft Edge WebView2 Runtime이 필요합니다.");
             }
 
-            var enginePath = Path.GetFullPath(options.EngineHtmlPath);
-            if (!File.Exists(enginePath))
-            {
-                throw new FileNotFoundException("P2P 엔진 파일을 찾을 수 없습니다.", enginePath);
-            }
-
-            Directory.CreateDirectory(Path.GetFullPath(options.UserDataDirectory));
+            var assets = await P2pEngineAssetProvider.PrepareAsync(
+                options.UserDataDirectory,
+                ct);
+            var enginePath = Path.GetFullPath(assets.EngineHtmlPath);
             _engineUri = new Uri(enginePath);
             _environment = await CoreWebView2Environment.CreateAsync(
                 browserExecutableFolder: null,
@@ -246,6 +244,7 @@ public sealed class WebView2P2pTransport : IP2pTransport
         settings.AreDefaultContextMenusEnabled = false;
         settings.AreDefaultScriptDialogsEnabled = false;
         settings.AreDevToolsEnabled = false;
+        settings.AreHostObjectsAllowed = false;
         settings.IsBuiltInErrorPageEnabled = false;
         settings.IsGeneralAutofillEnabled = false;
         settings.IsPasswordAutosaveEnabled = false;
@@ -256,6 +255,7 @@ public sealed class WebView2P2pTransport : IP2pTransport
     private void AttachWebViewEvents(CoreWebView2 webView)
     {
         webView.NavigationStarting += OnNavigationStarting;
+        webView.FrameNavigationStarting += OnFrameNavigationStarting;
         webView.NavigationCompleted += OnNavigationCompleted;
         webView.WebMessageReceived += OnWebMessageReceived;
         webView.NewWindowRequested += (_, args) => args.Handled = true;
@@ -270,6 +270,10 @@ public sealed class WebView2P2pTransport : IP2pTransport
             FailEngine(new InvalidOperationException(
                 $"P2P 웹 엔진 프로세스가 종료되었습니다: {args.ProcessFailedKind}"));
     }
+
+    private static void OnFrameNavigationStarting(
+        object? sender,
+        CoreWebView2NavigationStartingEventArgs args) => args.Cancel = true;
 
     private void OnNavigationStarting(object? sender, CoreWebView2NavigationStartingEventArgs args)
     {
@@ -303,7 +307,18 @@ public sealed class WebView2P2pTransport : IP2pTransport
     {
         try
         {
-            using var document = JsonDocument.Parse(args.WebMessageAsJson);
+            if (_engineUri is null || !P2pEngineOriginPolicy.IsAllowed(_engineUri, args.Source))
+            {
+                throw new InvalidDataException("허용되지 않은 출처의 P2P 엔진 메시지입니다.");
+            }
+
+            var messageJson = args.WebMessageAsJson;
+            if (messageJson.Length > MaximumWebMessageCharacters)
+            {
+                throw new InvalidDataException("P2P 엔진 메시지가 허용 크기를 초과했습니다.");
+            }
+
+            using var document = JsonDocument.Parse(messageJson);
             var root = document.RootElement;
             var type = RequiredString(root, "type");
 

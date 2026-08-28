@@ -28,8 +28,6 @@
       <ComponentRef Id="WebViewFormsDocumentationComponent" />
       <ComponentRef Id="WebViewWpfDocumentationComponent" />
       <ComponentRef Id="UserManualComponent" />
-      <ComponentRef Id="P2pEngineComponent" />
-      <ComponentRef Id="PeerJsComponent" />
       <ComponentRef Id="PeerJsLicenseComponent" />
     </Feature>
 
@@ -72,16 +70,6 @@
     <Component Id="UserManualComponent" Directory="INSTALLFOLDER" Guid="CB51AF7A-EEE4-4C51-9804-E3477A38E687">
       <File Source="$(var.PublishDir)\사용설명서.md" />
       <RegistryValue Root="HKCU" Key="Software\PCBridge\Installer" Name="UserManual"
-                     Type="integer" Value="1" KeyPath="yes" />
-    </Component>
-    <Component Id="P2pEngineComponent" Directory="P2P_ASSETS_FOLDER" Guid="16B6136F-2119-4082-A706-6EFB5A484332">
-      <File Source="$(var.PublishDir)\P2pAssets\engine.html" />
-      <RegistryValue Root="HKCU" Key="Software\PCBridge\Installer" Name="P2pEngine"
-                     Type="integer" Value="1" KeyPath="yes" />
-    </Component>
-    <Component Id="PeerJsComponent" Directory="P2P_ASSETS_FOLDER" Guid="CDCF4FF6-4F90-43BE-9823-DA50AA9F35F7">
-      <File Source="$(var.PublishDir)\P2pAssets\peerjs.min.js" />
-      <RegistryValue Root="HKCU" Key="Software\PCBridge\Installer" Name="PeerJs"
                      Type="integer" Value="1" KeyPath="yes" />
     </Component>
     <Component Id="PeerJsLicenseComponent" Directory="P2P_ASSETS_FOLDER" Guid="4C50C297-09F4-43BD-A540-96A0FDE54EA3">

@@ -8,14 +8,76 @@ namespace PcBridge.Client.Tests;
 
 public sealed class P2pEngineSecurityTests
 {
+    private const string ApprovedEngineSha256 =
+        "85771A28DF7DA2E8AEBA906AFA08844601BE3A109EF1B927E9D84AC14BF0C888";
+    private const string ApprovedPeerJsSha256 =
+        "59FE4EF4F3C9287618BF64B3303032CD7812EE2A1F62A1613686EB96CD6E85AE";
+
+    [Fact]
+    public async Task Embedded_engine_assets_are_materialized_with_approved_hashes()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"pcbridge-engine-{Guid.NewGuid():N}");
+        try
+        {
+            var assets = await P2pEngineAssetProvider.PrepareAsync(directory);
+
+            Assert.Equal(ApprovedEngineSha256, await Sha256Async(assets.EngineHtmlPath));
+            Assert.Equal(ApprovedPeerJsSha256, await Sha256Async(assets.PeerJsPath));
+            Assert.StartsWith(Path.GetFullPath(directory), assets.EngineHtmlPath, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            TryDeleteTestDirectory(directory);
+        }
+    }
+
+    [Fact]
+    public async Task Materialization_repairs_a_tampered_engine_before_it_can_be_loaded()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), $"pcbridge-engine-tamper-{Guid.NewGuid():N}");
+        try
+        {
+            var first = await P2pEngineAssetProvider.PrepareAsync(directory);
+            await File.WriteAllTextAsync(first.EngineHtmlPath, "<script>stolen()</script>");
+
+            var repaired = await P2pEngineAssetProvider.PrepareAsync(directory);
+
+            Assert.Equal(ApprovedEngineSha256, await Sha256Async(repaired.EngineHtmlPath));
+            Assert.DoesNotContain("stolen", await File.ReadAllTextAsync(repaired.EngineHtmlPath), StringComparison.Ordinal);
+        }
+        finally
+        {
+            TryDeleteTestDirectory(directory);
+        }
+    }
+
+    [Theory]
+    [InlineData("https://evil.example/engine.html")]
+    [InlineData("file:///C:/Temp/engine.html")]
+    [InlineData("")]
+    public void Web_messages_are_accepted_only_from_the_exact_prepared_engine(string source)
+    {
+        var expected = new Uri("file:///C:/PCBridge/engine/engine.html");
+
+        Assert.False(P2pEngineOriginPolicy.IsAllowed(expected, source));
+        Assert.True(P2pEngineOriginPolicy.IsAllowed(expected, expected.AbsoluteUri));
+    }
+
     [Fact]
     public void Engine_content_security_policy_allows_only_the_current_inline_engine_script()
     {
-        var engine = File.ReadAllText(P2pTransportOptions.Default.EngineHtmlPath);
+        var root = FindWorkspaceRoot();
+        var engine = File.ReadAllText(Path.Combine(
+            root,
+            "src",
+            "PcBridge.Client",
+            "P2pAssets",
+            "engine.html"));
         var scriptStart = engine.IndexOf("<script>", StringComparison.Ordinal) + "<script>".Length;
         var scriptEnd = engine.IndexOf("</script>", scriptStart, StringComparison.Ordinal);
         Assert.True(scriptStart >= "<script>".Length && scriptEnd > scriptStart);
-        var inlineScript = engine[scriptStart..scriptEnd];
+        var inlineScript = engine[scriptStart..scriptEnd]
+            .Replace("\r\n", "\n", StringComparison.Ordinal);
         var expectedHash = Convert.ToBase64String(SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(inlineScript)));
 
@@ -70,7 +132,7 @@ public sealed class P2pEngineSecurityTests
             var result = await host.AttemptNavigationAsync("https://example.com/");
 
             Assert.True(result.Cancelled);
-            Assert.Equal(new Uri(options.EngineHtmlPath).AbsoluteUri, result.CurrentSource);
+            Assert.StartsWith(new Uri(userDataDirectory).AbsoluteUri, result.CurrentSource, StringComparison.OrdinalIgnoreCase);
         }
         finally
         {
@@ -319,6 +381,24 @@ public sealed class P2pEngineSecurityTests
 
     private static TaskCompletionSource<T> NewCompletionSource<T>() =>
         new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+    private static string FindWorkspaceRoot()
+    {
+        var directory = new DirectoryInfo(AppContext.BaseDirectory);
+        while (directory is not null)
+        {
+            if (File.Exists(Path.Combine(directory.FullName, "PcBridge.slnx"))) return directory.FullName;
+            directory = directory.Parent;
+        }
+
+        throw new DirectoryNotFoundException("PC Bridge 작업 폴더를 찾을 수 없습니다.");
+    }
+
+    private static async Task<string> Sha256Async(string path)
+    {
+        await using var stream = File.OpenRead(path);
+        return Convert.ToHexString(await SHA256.HashDataAsync(stream));
+    }
 
     private sealed class StaTransportHost : IAsyncDisposable
     {

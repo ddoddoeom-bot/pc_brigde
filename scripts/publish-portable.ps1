@@ -51,12 +51,15 @@ try {
 
     foreach ($requiredPath in @(
         (Join-Path $publishWorking "PCBridge.exe"),
-        (Join-Path $publishWorking "P2pAssets\engine.html"),
-        (Join-Path $publishWorking "P2pAssets\peerjs.min.js"),
         (Join-Path $publishWorking "P2pAssets\PEERJS-LICENSE.txt")
     )) {
         if (-not (Test-Path -LiteralPath $requiredPath -PathType Leaf)) {
             throw "필수 포터블 파일이 게시되지 않았습니다: $requiredPath"
+        }
+    }
+    foreach ($embeddedAssetName in @("engine.html", "peerjs.min.js")) {
+        if (Test-Path -LiteralPath (Join-Path $publishWorking "P2pAssets\$embeddedAssetName")) {
+            throw "P2P 실행 자산은 변조 방지를 위해 PCBridge.exe에 내장되어야 합니다: $embeddedAssetName"
         }
     }
     $forbiddenExecutables = @("PCBridge.Relay.exe", "PcBridge.Server.exe")
