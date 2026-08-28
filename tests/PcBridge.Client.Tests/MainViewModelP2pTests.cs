@@ -142,7 +142,7 @@ public sealed class MainViewModelP2pTests : IDisposable
         viewModel.Devices.Add(academy);
         viewModel.Devices.Add(wife);
 
-        Assert.Empty(viewModel.Devices.Where(device => device.IsSelected));
+        Assert.DoesNotContain(viewModel.Devices, device => device.IsSelected);
     }
 
     [Fact]
@@ -180,7 +180,7 @@ public sealed class MainViewModelP2pTests : IDisposable
 
         await viewModel.ClearDestinationSelectionCommand.ExecuteAsync(null);
 
-        Assert.Empty(viewModel.Devices.Where(device => device.IsSelected));
+        Assert.DoesNotContain(viewModel.Devices, device => device.IsSelected);
         Assert.True(viewModel.CanSelectAnyDestination);
         Assert.False(viewModel.CanClearDestinationSelection);
     }

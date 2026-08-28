@@ -67,6 +67,7 @@ internal static class SharedBufferMemory
     }
 
     [DllImport("kernel32.dll", SetLastError = true)]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     private static extern nint MapViewOfFile(
         nint fileMappingObject,
         uint desiredAccess,
@@ -75,6 +76,7 @@ internal static class SharedBufferMemory
         nuint numberOfBytesToMap);
 
     [DllImport("kernel32.dll")]
+    [DefaultDllImportSearchPaths(DllImportSearchPath.System32)]
     [return: MarshalAs(UnmanagedType.Bool)]
     private static extern bool UnmapViewOfFile(nint baseAddress);
 }

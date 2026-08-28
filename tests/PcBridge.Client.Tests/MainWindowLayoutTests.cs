@@ -110,7 +110,7 @@ public sealed class MainWindowLayoutTests
             element.Attribute(xaml + "Key")?.Value == "ThemeSwatchRadioButton");
 
         Assert.Equal("{Binding ThemeOptions}", picker.Attribute("ItemsSource")?.Value);
-        var radio = Assert.Single(picker.Descendants().Where(element => element.Name.LocalName == "RadioButton"));
+        var radio = Assert.Single(picker.Descendants(), element => element.Name.LocalName == "RadioButton");
         Assert.Contains("DisplayName", radio.Attribute("Content")?.Value, StringComparison.Ordinal);
         Assert.Contains(picker.Descendants(), element =>
             element.Name.LocalName == "UniformGrid" &&
@@ -136,12 +136,12 @@ public sealed class MainWindowLayoutTests
         var deviceList = document.Descendants().Single(element =>
             element.Attribute("AutomationProperties.AutomationId")?.Value == "QuickSendDeviceList");
 
-        var checkBox = Assert.Single(deviceList.Descendants().Where(element => element.Name.LocalName == "CheckBox"));
+        var checkBox = Assert.Single(deviceList.Descendants(), element => element.Name.LocalName == "CheckBox");
         Assert.Contains("IsSelected", checkBox.Attribute("IsChecked")?.Value, StringComparison.Ordinal);
         Assert.Contains("CanSelect", checkBox.Attribute("IsEnabled")?.Value, StringComparison.Ordinal);
         Assert.Null(checkBox.Attribute("GroupName"));
         Assert.DoesNotContain(deviceList.Descendants(), element => element.Name.LocalName == "RadioButton");
-        Assert.Empty(deviceList.Descendants().Where(element => element.Name.LocalName == "ToggleButton"));
+        Assert.DoesNotContain(deviceList.Descendants(), element => element.Name.LocalName == "ToggleButton");
         Assert.DoesNotContain(deviceList.Descendants().Attributes(), attribute =>
             attribute.Value.Contains("SelectedRelation.SpaceName", StringComparison.Ordinal));
 

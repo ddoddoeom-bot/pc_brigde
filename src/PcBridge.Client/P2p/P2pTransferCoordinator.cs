@@ -81,7 +81,6 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
             throw new InvalidDataException("보낼 파일 크기가 준비된 전송 정보와 달라졌습니다.");
         }
 
-        var payloadUse = payload.AcquireUse();
         var transferId = Guid.NewGuid();
         var now = _timeProvider.GetUtcNow();
         var offer = new TransferOffer(
@@ -100,7 +99,6 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
             connection.ConnectionId,
             peer,
             payload,
-            payloadUse,
             offer,
             new TransferRateEstimator(payload.Manifest.TotalBytes));
         try
@@ -831,14 +829,13 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
         string connectionId,
         TrustedPeerProfile peer,
         PreparedPayload payload,
-        IDisposable payloadUse,
         TransferOffer offer,
         TransferRateEstimator estimator)
         : TransferBase(connectionId, peer, offer.CreatedAtUtc)
     {
         private readonly object _ackSync = new();
         private TaskCompletionSource<bool> _ackPulse = NewPulse();
-        private IDisposable? _payloadUse = payloadUse;
+        private IDisposable? _payloadUse = payload.AcquireUse();
 
         public PreparedPayload Payload { get; } = payload;
         public TransferOffer Offer { get; } = offer;

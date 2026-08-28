@@ -691,6 +691,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         _notifications = null;
         _profilePersistence = null;
         _pin = null;
+        _p2pLifecycleGate.Dispose();
     }
 
     private async Task StartP2pAsync(PortableProfile profile)
@@ -717,41 +718,60 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             _notifications ??= new NotificationService();
             _notifications.SoundsEnabled = profile.SoundsEnabled;
 
-            var transport = new WebView2P2pTransport();
-            var transportOptions = P2pTransportOptions.Default with
+#pragma warning disable CA2000 // Ownership transfers to P2pSessionCoordinator; the catch below disposes pre-transfer failures.
+            WebView2P2pTransport? unownedTransport = new();
+#pragma warning restore CA2000
+            try
             {
-                UserDataDirectory = _paths.WebViewDataDirectory
-            };
-            _session = new P2pSessionCoordinator(
-                transport,
-                P2pSessionCoordinatorOptions.Default with { TransportOptions = transportOptions });
-            _session.PairingRequested += OnPairingRequested;
-            _session.PairingUpdated += OnPairingUpdated;
-            _session.PeerPresenceChanged += OnPeerPresenceChanged;
-            _session.ProfileChanged += OnProfileChanged;
+                var transportOptions = P2pTransportOptions.Default with
+                {
+                    UserDataDirectory = _paths.WebViewDataDirectory
+                };
+                var transport = unownedTransport;
+                _session = new P2pSessionCoordinator(
+                    transport,
+                    P2pSessionCoordinatorOptions.Default with { TransportOptions = transportOptions });
+                unownedTransport = null;
+                _session.PairingRequested += OnPairingRequested;
+                _session.PairingUpdated += OnPairingUpdated;
+                _session.PeerPresenceChanged += OnPeerPresenceChanged;
+                _session.ProfileChanged += OnProfileChanged;
 
-            _transfers = new P2pTransferCoordinator(
-                _session,
-                transport,
-                new PartialTransferStore(_paths),
-                _historyRepository);
-            _transfers.IncomingTransferRequested += OnIncomingTransferRequested;
-            _transfers.TransferChanged += OnTransferChanged;
-            _transfers.BackgroundError += OnTransferBackgroundError;
-            _runtime = new P2pRuntimeController(_transfers, _session);
+                _transfers = new P2pTransferCoordinator(
+                    _session,
+                    transport,
+                    new PartialTransferStore(_paths),
+                    _historyRepository);
+                _transfers.IncomingTransferRequested += OnIncomingTransferRequested;
+                _transfers.TransferChanged += OnTransferChanged;
+                _transfers.BackgroundError += OnTransferBackgroundError;
+                _runtime = new P2pRuntimeController(_transfers, _session);
 
-            P2pStatus = "P2P: 연결 중";
-            StatusMessage = "신호 서비스에 장치 정보를 등록하고 있습니다.";
-            await _session.StartAsync(profile, _windowHandle);
-            if (_profile?.OwnedSpace is not null)
-                _session.ApplyOwnedSpace(_profile.OwnedSpace);
-            await LoadHistoryAsync();
-            _isP2pReady = true;
-            RaiseCommandStates();
-            P2pStatus = "P2P: 연결됨";
-            StatusMessage = $"{profile.DisplayName} · 파일 전송 준비 완료";
-            OnPropertyChanged(nameof(DeviceDisplayName));
-            OnPropertyChanged(nameof(SignalServiceUrl));
+                P2pStatus = "P2P: 연결 중";
+                StatusMessage = "신호 서비스에 장치 정보를 등록하고 있습니다.";
+                await _session.StartAsync(profile, _windowHandle);
+                if (_profile?.OwnedSpace is not null)
+                    _session.ApplyOwnedSpace(_profile.OwnedSpace);
+                await LoadHistoryAsync();
+                _isP2pReady = true;
+                RaiseCommandStates();
+                P2pStatus = "P2P: 연결됨";
+                StatusMessage = $"{profile.DisplayName} · 파일 전송 준비 완료";
+                OnPropertyChanged(nameof(DeviceDisplayName));
+                OnPropertyChanged(nameof(SignalServiceUrl));
+            }
+            catch
+            {
+                if (_session is not null || _transfers is not null || _runtime is not null)
+                {
+                    await DisposeP2pCoreAsync();
+                }
+                if (unownedTransport is not null)
+                {
+                    await unownedTransport.DisposeAsync();
+                }
+                throw;
+            }
         }
         finally
         {

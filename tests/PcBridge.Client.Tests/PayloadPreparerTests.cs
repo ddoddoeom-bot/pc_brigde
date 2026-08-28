@@ -94,7 +94,7 @@ public sealed class PayloadPreparerTests : IDisposable
             compressionReports.Select(report => report.ProcessedBytes).Order().ToArray(),
             compressionReports.Select(report => report.ProcessedBytes).ToArray());
 
-        var completed = Assert.Single(reports.Where(report => report.Stage == PayloadPreparationStage.Completed));
+        var completed = Assert.Single(reports, report => report.Stage == PayloadPreparationStage.Completed);
         Assert.Equal(100, completed.Percent);
         Assert.Equal(firstBytes.LongLength + secondBytes.LongLength, completed.ProcessedBytes);
         Assert.Equal(2, completed.CompletedFileCount);

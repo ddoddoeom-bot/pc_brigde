@@ -469,8 +469,8 @@ public sealed class P2pTransferCoordinatorTests : IDisposable
             new TransferResume(handle.TransferId, 0));
         await context.Coordinator.WaitForIdleAsync();
 
-        var failed = Assert.Single(changes.Where(change =>
-            change.TransferId == handle.TransferId && change.Status == P2pTransferStatus.Failed));
+        var failed = Assert.Single(changes, change =>
+            change.TransferId == handle.TransferId && change.Status == P2pTransferStatus.Failed);
         Assert.Contains("데이터 채널 송신 실패", failed.ErrorMessage);
     }
 
@@ -500,8 +500,8 @@ public sealed class P2pTransferCoordinatorTests : IDisposable
             data);
         await context.Coordinator.WaitForIdleAsync();
 
-        var failed = Assert.Single(changes.Where(change =>
-            change.TransferId == transferId && change.Status == P2pTransferStatus.Failed));
+        var failed = Assert.Single(changes, change =>
+            change.TransferId == transferId && change.Status == P2pTransferStatus.Failed);
         Assert.Contains("수신 확인 송신 실패", failed.ErrorMessage);
     }
 
@@ -542,8 +542,8 @@ public sealed class P2pTransferCoordinatorTests : IDisposable
         await Assert.ThrowsAsync<NotSupportedException>(() =>
             context.Coordinator.AcceptAsync(transferId));
 
-        var failed = Assert.Single(changes.Where(change =>
-            change.TransferId == transferId && change.Status == P2pTransferStatus.Failed));
+        var failed = Assert.Single(changes, change =>
+            change.TransferId == transferId && change.Status == P2pTransferStatus.Failed);
         Assert.Contains("수락 알림 송신 실패", failed.ErrorMessage);
     }
 

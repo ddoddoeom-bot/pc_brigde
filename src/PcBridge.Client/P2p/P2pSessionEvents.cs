@@ -1,4 +1,5 @@
 using PcBridge.Core.Security;
+using System.Security.Cryptography;
 
 namespace PcBridge.Client.P2p;
 
@@ -28,7 +29,7 @@ public sealed record P2pSessionCoordinatorOptions(
     public static P2pSessionCoordinatorOptions Default { get; } = new(
         P2pTransportOptions.Default,
         TimeProvider.System,
-        () => Random.Shared.Next(100_000_000));
+        () => RandomNumberGenerator.GetInt32(100_000_000));
 }
 
 public sealed record PairingCodeInfo(
