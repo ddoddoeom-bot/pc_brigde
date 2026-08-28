@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self' 'sha256-ocZzgQfI2tsG4R1UdoqzIx/XyS2AnXjEOAmAMB/LSDY='; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none'">
+        content="default-src 'none'; script-src 'self' 'sha256-n3Anp9GsqOr9q26iEItyXjmPXOIF2BEuQUgKUGL9swE='; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none'">
   <title>PCBridge P2P Engine</title>
 </head>
 <body>
@@ -13,6 +13,7 @@
   "use strict";
 
   const MAX_CHUNK_BYTES = 64 * 1024;
+  const CONNECTION_OPEN_TIMEOUT_MS = 5000;
   const peers = new Map();
   const connections = new Map();
   const receiveSlots = [];
@@ -157,6 +158,7 @@
     if (connections.get(connectionId) !== entry) {
       return;
     }
+    clearTimeout(entry.openTimeoutId);
     connections.delete(connectionId);
     reportConnection(connectionId, entry.connection, "failed", null, message);
     entry.connection.close();
@@ -238,17 +240,51 @@
     }
   }
 
-  function attachConnection(connectionId, connection, ownerPeer) {
-    if (!connectionId || connections.has(connectionId)) {
+  function attachConnection(connectionId, connection, ownerPeer, outgoing) {
+    if (!connectionId) {
       connection.close();
       return;
     }
 
-    const entry = { connection, ownerPeer, directValidated: false, pendingControlMessages: [] };
+    const existing = connections.get(connectionId);
+    if (existing) {
+      const localPeerId = String(ownerPeer.id || "");
+      const remotePeerId = String(connection.peer || "");
+      const localOwnsCanonicalDirection = localPeerId.localeCompare(remotePeerId) < 0;
+      const candidateIsCanonical = outgoing === localOwnsCanonicalDirection;
+      const existingIsCanonical = existing.outgoing === localOwnsCanonicalDirection;
+      if (existing.directValidated || existingIsCanonical || !candidateIsCanonical) {
+        connection.close();
+        return;
+      }
+
+      connections.delete(connectionId);
+      clearTimeout(existing.openTimeoutId);
+      existing.connection.close();
+    }
+
+    const entry = {
+      connection,
+      ownerPeer,
+      outgoing,
+      directValidated: false,
+      openTimeoutId: null,
+      pendingControlMessages: []
+    };
     connections.set(connectionId, entry);
+    entry.openTimeoutId = setTimeout(() => {
+      failConnection(
+        connectionId,
+        entry,
+        "상대 PC의 연결 응답 시간이 초과되었습니다. 자동으로 다시 탐색합니다.");
+    }, CONNECTION_OPEN_TIMEOUT_MS);
     reportConnection(connectionId, connection, "connecting");
 
-    connection.on("open", () => validateOpenConnection(connectionId, entry));
+    connection.on("open", () => {
+      clearTimeout(entry.openTimeoutId);
+      entry.openTimeoutId = null;
+      validateOpenConnection(connectionId, entry);
+    });
     connection.on("data", data => {
       if (!entry.directValidated) {
         if (data?.kind === "control" && entry.pendingControlMessages.length < 32) {
@@ -270,6 +306,7 @@
       if (connections.get(connectionId) !== entry) {
         return;
       }
+      clearTimeout(entry.openTimeoutId);
       connections.delete(connectionId);
       reportConnection(connectionId, connection, "disconnected");
     });
@@ -300,7 +337,7 @@
     });
     peer.on("connection", connection => {
       const connectionId = String(connection.metadata?.pcbridgeConnectionId || "");
-      attachConnection(connectionId, connection, peer);
+      attachConnection(connectionId, connection, peer, false);
     });
     peer.on("error", error => {
       if (!completed) {
@@ -331,7 +368,7 @@
       serialization: "binary",
       metadata: { pcbridgeConnectionId: connectionId }
     });
-    attachConnection(connectionId, connection, peer);
+    attachConnection(connectionId, connection, peer, true);
     commandResult(requestId, true);
   }
 

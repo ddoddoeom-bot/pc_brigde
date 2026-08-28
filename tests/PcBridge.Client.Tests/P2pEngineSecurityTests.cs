@@ -213,6 +213,42 @@ public sealed class P2pEngineSecurityTests
         }
     }
 
+    [Fact]
+    [Trait("Category", "Internet")]
+    public async Task Simultaneous_connects_with_the_same_connection_id_converge_on_one_direct_path()
+    {
+        var testId = Guid.NewGuid().ToString("N");
+        var leftDataDirectory = Path.Combine(Path.GetTempPath(), $"pcbridge-collision-left-{testId}");
+        var rightDataDirectory = Path.Combine(Path.GetTempPath(), $"pcbridge-collision-right-{testId}");
+        var leftOptions = P2pTransportOptions.Default with { UserDataDirectory = leftDataDirectory };
+        var rightOptions = P2pTransportOptions.Default with { UserDataDirectory = rightDataDirectory };
+
+        try
+        {
+            await using var left = await StaTransportHost.StartAsync(leftOptions);
+            await using var right = await StaTransportHost.StartAsync(rightOptions);
+            var leftPeerId = $"pcbridge-collision-a-{testId}";
+            var rightPeerId = $"pcbridge-collision-b-{testId}";
+            await left.Transport.RegisterPeerAsync(leftPeerId);
+            await right.Transport.RegisterPeerAsync(rightPeerId);
+            var connectionId = $"collision-{testId}";
+            var leftConnected = WaitForConnectedAsync(left.Transport, connectionId);
+            var rightConnected = WaitForConnectedAsync(right.Transport, connectionId);
+
+            await Task.WhenAll(
+                left.Transport.ConnectAsync(connectionId, rightPeerId),
+                right.Transport.ConnectAsync(connectionId, leftPeerId));
+
+            AssertDirect(await leftConnected.WaitAsync(TimeSpan.FromSeconds(30)));
+            AssertDirect(await rightConnected.WaitAsync(TimeSpan.FromSeconds(30)));
+        }
+        finally
+        {
+            TryDeleteTestDirectory(leftDataDirectory);
+            TryDeleteTestDirectory(rightDataDirectory);
+        }
+    }
+
     private static Task<P2pConnectionChangedEventArgs> WaitForConnectedAsync(
         WebView2P2pTransport transport,
         string connectionId)

@@ -4,6 +4,7 @@ using PcBridge.Core.Contracts;
 using PcBridge.Core.P2p;
 using PcBridge.Core.Portable;
 using PcBridge.Core.Security;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
 using System.Windows.Forms;
 
@@ -152,6 +153,7 @@ public sealed class P2pEndToEndTests
         };
         StaSessionHost? left = null;
         StaSessionHost? right = null;
+        var connectionTrace = new ConcurrentQueue<string>();
 
         try
         {
@@ -161,21 +163,26 @@ public sealed class P2pEndToEndTests
             if (leftInitiates)
             {
                 left = await StaSessionHost.StartAsync(leftProfile, leftPaths, autoConnectTrustedPeers: true);
+                CaptureConnectionTrace(left, "left", connectionTrace);
                 await Task.Delay(1_500);
                 right = await StaSessionHost.StartAsync(rightProfile, rightPaths, autoConnectTrustedPeers: true);
+                CaptureConnectionTrace(right, "right", connectionTrace);
             }
             else
             {
                 right = await StaSessionHost.StartAsync(rightProfile, rightPaths, autoConnectTrustedPeers: true);
+                CaptureConnectionTrace(right, "right", connectionTrace);
                 await Task.Delay(1_500);
                 left = await StaSessionHost.StartAsync(leftProfile, leftPaths, autoConnectTrustedPeers: true);
+                CaptureConnectionTrace(left, "left", connectionTrace);
             }
 
             await WaitForMutualAuthenticationAsync(
                 left,
                 right,
                 leftProfile.DeviceId,
-                rightProfile.DeviceId);
+                rightProfile.DeviceId,
+                connectionTrace);
         }
         finally
         {
@@ -420,7 +427,8 @@ public sealed class P2pEndToEndTests
         StaSessionHost left,
         StaSessionHost right,
         Guid leftDeviceId,
-        Guid rightDeviceId)
+        Guid rightDeviceId,
+        ConcurrentQueue<string>? connectionTrace = null)
     {
         var deadline = DateTimeOffset.UtcNow.AddSeconds(45);
         while (DateTimeOffset.UtcNow < deadline)
@@ -436,7 +444,21 @@ public sealed class P2pEndToEndTests
             await Task.Delay(250);
         }
 
-        Assert.Fail("서로 늦게 실행된 두 포터블 장치가 45초 안에 양방향 인증되지 않았습니다.");
+        var trace = connectionTrace is null
+            ? string.Empty
+            : $" 연결 추적: {string.Join(" | ", connectionTrace)}";
+        Assert.Fail($"서로 늦게 실행된 두 포터블 장치가 45초 안에 양방향 인증되지 않았습니다.{trace}");
+    }
+
+    private static void CaptureConnectionTrace(
+        StaSessionHost host,
+        string label,
+        ConcurrentQueue<string> trace)
+    {
+        host.Transport.ConnectionChanged += (_, args) => trace.Enqueue(
+            $"{label}:transport:{args.State}:{args.RemotePeerId}:{args.ErrorMessage}");
+        host.Session.PeerPresenceChanged += (_, args) => trace.Enqueue(
+            $"{label}:presence:{args.State}:{args.ErrorMessage}");
     }
 
     private static async Task DeleteWebViewDataEventuallyAsync(string testRoot)

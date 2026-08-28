@@ -16,7 +16,13 @@ public sealed record P2pSessionCoordinatorOptions(
     bool AutoConnectTrustedPeers = true)
 {
     public IReadOnlyList<TimeSpan> PresenceRetryDelays { get; init; } =
-        [TimeSpan.Zero, TimeSpan.FromSeconds(5), TimeSpan.FromSeconds(15), TimeSpan.FromSeconds(30)];
+        [
+            TimeSpan.Zero,
+            TimeSpan.FromSeconds(1),
+            TimeSpan.FromSeconds(5),
+            TimeSpan.FromSeconds(15),
+            TimeSpan.FromSeconds(30)
+        ];
     public TimeSpan SustainedPresenceRetryDelay { get; init; } = TimeSpan.FromSeconds(30);
 
     public static P2pSessionCoordinatorOptions Default { get; } = new(

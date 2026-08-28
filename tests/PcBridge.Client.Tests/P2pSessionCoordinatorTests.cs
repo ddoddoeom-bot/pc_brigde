@@ -371,6 +371,39 @@ public sealed class P2pSessionCoordinatorTests
     }
 
     [Fact]
+    public async Task Pending_connection_does_not_consume_later_presence_backoff_steps()
+    {
+        using var localIdentity = P2pIdentity.Create();
+        using var remoteIdentity = P2pIdentity.Create();
+        var localId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var remoteId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        var transport = new FakeP2pTransport();
+        await using var coordinator = CreateAutoConnectingCoordinator(
+            transport,
+            [TimeSpan.Zero, TimeSpan.FromMilliseconds(10), TimeSpan.FromSeconds(2)],
+            TimeSpan.FromSeconds(2));
+        var connectionId = TrustedConnectionId(localId, remoteId);
+
+        await coordinator.StartAsync(
+            Profile("집 PC", localIdentity, Trusted(remoteId, "학원 PC", remoteIdentity), localId),
+            1);
+        await WaitUntilAsync(
+            () => transport.Connections.Count == 1,
+            "최초 신뢰 연결 시도가 시작되지 않았습니다.");
+        await Task.Delay(100);
+
+        transport.DeliverFailed(
+            connectionId,
+            remoteIdentity.Profile.StablePeerId,
+            "상대 PC가 오프라인입니다.");
+
+        await WaitUntilAsync(
+            () => transport.Connections.Count >= 2,
+            "진행 중이던 연결이 실패한 뒤 다음 실제 재시도가 즉시 시작되지 않았습니다.",
+            TimeSpan.FromMilliseconds(500));
+    }
+
+    [Fact]
     public async Task Auto_connecting_responder_eventually_probes_a_peer_after_restart()
     {
         using var localIdentity = P2pIdentity.Create();
@@ -390,6 +423,32 @@ public sealed class P2pSessionCoordinatorTests
         await WaitUntilAsync(
             () => transport.Connections.Count >= 1,
             "응답 역할 장치가 재실행된 뒤 상대 PC를 다시 탐색하지 않았습니다.");
+    }
+
+    [Fact]
+    public async Task Auto_connecting_responder_probes_a_running_peer_within_two_seconds_of_restart()
+    {
+        using var localIdentity = P2pIdentity.Create();
+        using var remoteIdentity = P2pIdentity.Create();
+        var localId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        var remoteId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var transport = new FakeP2pTransport();
+        await using var coordinator = new P2pSessionCoordinator(
+            transport,
+            new P2pSessionCoordinatorOptions(
+                P2pTransportOptions.Default,
+                TimeProvider.System,
+                () => 12_345_678,
+                AutoConnectTrustedPeers: true));
+
+        await coordinator.StartAsync(
+            Profile("게스트 PC", localIdentity, Trusted(remoteId, "호스트 PC", remoteIdentity), localId),
+            1);
+
+        await WaitUntilAsync(
+            () => transport.Connections.Count >= 1,
+            "게스트 PC가 재실행 후 2초 안에 켜진 호스트 PC를 탐색하지 않았습니다.",
+            TimeSpan.FromSeconds(2));
     }
 
     [Fact]

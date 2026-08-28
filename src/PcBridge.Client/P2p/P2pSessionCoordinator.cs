@@ -11,6 +11,7 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
     private static readonly TimeSpan AuthenticatedHelloLifetime = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan PendingConnectionPollDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan[] AcceptedApprovalRepeatDelays =
         [TimeSpan.Zero, TimeSpan.FromMilliseconds(150), TimeSpan.FromMilliseconds(300)];
     private static readonly TimeSpan[] AuthenticatedHelloRepeatDelays =
@@ -218,7 +219,7 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
             PairingState.Rejected));
     }
 
-    public Task RefreshPeerAsync(Guid deviceId, CancellationToken ct = default)
+    public async Task RefreshPeerAsync(Guid deviceId, CancellationToken ct = default)
     {
         EnsureStarted();
         if (!Profile.TrustedPeers!.TryGetValue(deviceId, out var peer))
@@ -231,9 +232,9 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
                 peer,
                 TrustedConnectionId(Profile.DeviceId, peer.DeviceId),
                 PeerPresenceState.Online);
-            return Task.CompletedTask;
+            return;
         }
-        return ConnectTrustedPeerAsync(peer, ct);
+        await ConnectTrustedPeerAsync(peer, ct);
     }
 
     public async Task SendTrustedControlAsync(
@@ -737,7 +738,7 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
                 }
 
                 var delay = retryIndex < _options.PresenceRetryDelays.Count
-                    ? _options.PresenceRetryDelays[retryIndex++]
+                    ? _options.PresenceRetryDelays[retryIndex]
                     : _options.SustainedPresenceRetryDelay;
                 if (delay > TimeSpan.Zero)
                 {
@@ -751,7 +752,15 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
 
                 try
                 {
-                    await ConnectTrustedPeerAsync(peer, ct);
+                    var started = await ConnectTrustedPeerAsync(peer, ct);
+                    if (started && retryIndex < _options.PresenceRetryDelays.Count)
+                    {
+                        retryIndex++;
+                    }
+                    else if (!started && delay == TimeSpan.Zero)
+                    {
+                        await Task.Delay(PendingConnectionPollDelay, _options.TimeProvider, ct);
+                    }
                 }
                 catch (Exception exception) when (exception is not OperationCanceledException)
                 {
@@ -769,12 +778,12 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
         }
     }
 
-    private async Task ConnectTrustedPeerAsync(TrustedPeerProfile peer, CancellationToken ct)
+    private async Task<bool> ConnectTrustedPeerAsync(TrustedPeerProfile peer, CancellationToken ct)
     {
         var connectionId = TrustedConnectionId(Profile.DeviceId, peer.DeviceId);
         if (!BeginTrustedConnectionAttempt(connectionId))
         {
-            return;
+            return false;
         }
         RaisePresence(peer, connectionId, PeerPresenceState.Connecting);
         try
@@ -786,6 +795,7 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
             EndTrustedConnectionAttempt(connectionId);
             throw;
         }
+        return true;
     }
 
     private async Task ReconnectTrustedPeerAfterDisconnectAsync(
