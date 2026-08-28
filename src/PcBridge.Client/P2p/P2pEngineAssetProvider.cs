@@ -1,6 +1,7 @@
 using System.IO;
 using System.Reflection;
 using System.Security.Cryptography;
+using System.Text;
 
 namespace PcBridge.Client.P2p;
 
@@ -8,10 +9,13 @@ public sealed record P2pEngineAssets(string EngineHtmlPath, string PeerJsPath);
 
 public static class P2pEngineAssetProvider
 {
+    private static readonly UTF8Encoding StrictUtf8 = new(
+        encoderShouldEmitUTF8Identifier: false,
+        throwOnInvalidBytes: true);
     private const string EngineResourceName = "PcBridge.Client.P2pAssets.engine.html";
     private const string PeerJsResourceName = "PcBridge.Client.P2pAssets.peerjs.min.js";
-    private const string EngineSha256 = "85771A28DF7DA2E8AEBA906AFA08844601BE3A109EF1B927E9D84AC14BF0C888";
-    private const string PeerJsSha256 = "59FE4EF4F3C9287618BF64B3303032CD7812EE2A1F62A1613686EB96CD6E85AE";
+    private const string EngineSha256 = "1368A32440E0EF2BC6E1AD244BF5D7F296362B25856659114D7AF6EC794ED4F5";
+    private const string PeerJsSha256 = "7604D8C31BEC4F134B0D15C2D80B1D095EA18AF005354F439F14291FCD7B4168";
 
     public static async Task<P2pEngineAssets> PrepareAsync(
         string userDataDirectory,
@@ -59,7 +63,21 @@ public static class P2pEngineAssetProvider
             ?? throw new InvalidOperationException($"내장 P2P 자산을 찾을 수 없습니다: {resourceName}");
         using var memory = new MemoryStream();
         await resource.CopyToAsync(memory, cancellationToken);
-        var bytes = memory.ToArray();
+        var resourceBytes = memory.ToArray();
+        byte[] bytes;
+        try
+        {
+            // Git may check text assets out as CRLF on Windows. Canonicalize them
+            // before hashing and extraction so the approved bytes are reproducible.
+            var text = StrictUtf8.GetString(resourceBytes)
+                .Replace("\r\n", "\n", StringComparison.Ordinal)
+                .Replace('\r', '\n');
+            bytes = StrictUtf8.GetBytes(text);
+        }
+        finally
+        {
+            CryptographicOperations.ZeroMemory(resourceBytes);
+        }
         var actualHash = Convert.ToHexString(SHA256.HashData(bytes));
         if (!string.Equals(actualHash, approvedSha256, StringComparison.Ordinal))
         {

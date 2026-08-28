@@ -9,9 +9,9 @@ namespace PcBridge.Client.Tests;
 public sealed class P2pEngineSecurityTests
 {
     private const string ApprovedEngineSha256 =
-        "85771A28DF7DA2E8AEBA906AFA08844601BE3A109EF1B927E9D84AC14BF0C888";
+        "1368A32440E0EF2BC6E1AD244BF5D7F296362B25856659114D7AF6EC794ED4F5";
     private const string ApprovedPeerJsSha256 =
-        "59FE4EF4F3C9287618BF64B3303032CD7812EE2A1F62A1613686EB96CD6E85AE";
+        "7604D8C31BEC4F134B0D15C2D80B1D095EA18AF005354F439F14291FCD7B4168";
 
     [Fact]
     public async Task Embedded_engine_assets_are_materialized_with_approved_hashes()
