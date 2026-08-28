@@ -46,6 +46,152 @@ public sealed class P2pTransferCoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task A_different_trusted_peer_cannot_accept_or_resume_an_outgoing_transfer()
+    {
+        var context = CreateContext();
+        var attacker = Peer("와이프 PC", Guid.NewGuid());
+        context.Session.AddConnection(attacker, "attacker-connection");
+        var data = CreateData(DirectTransferSession.ChunkSize);
+        var source = Path.Combine(_root, "보낼자료.bin");
+        await File.WriteAllBytesAsync(source, data);
+        var statuses = new List<P2pTransferStatus>();
+        context.Coordinator.TransferChanged += (_, args) => statuses.Add(args.Status);
+        var handle = await context.Coordinator.OfferAsync(context.Peer, Prepared(source, data));
+
+        context.Session.Deliver(
+            "attacker-connection",
+            attacker,
+            P2pTransferMessageKinds.Decision,
+            new TransferDecision(handle.TransferId, true));
+        context.Session.Deliver(
+            "attacker-connection",
+            attacker,
+            P2pTransferMessageKinds.Resume,
+            new TransferResume(handle.TransferId, 0));
+        await context.Coordinator.WaitForIdleAsync();
+
+        Assert.DoesNotContain(P2pTransferStatus.Accepted, statuses);
+        Assert.Empty(context.Transport.SentChunks);
+    }
+
+    [Fact]
+    public async Task The_expected_peer_on_a_stale_connection_cannot_accept_an_outgoing_transfer()
+    {
+        var context = CreateContext();
+        var data = CreateData(1024);
+        var source = Path.Combine(_root, "연결검증.bin");
+        await File.WriteAllBytesAsync(source, data);
+        var statuses = new List<P2pTransferStatus>();
+        context.Coordinator.TransferChanged += (_, args) => statuses.Add(args.Status);
+        var handle = await context.Coordinator.OfferAsync(context.Peer, Prepared(source, data));
+
+        context.Session.Deliver(
+            "stale-connection",
+            context.Peer,
+            P2pTransferMessageKinds.Decision,
+            new TransferDecision(handle.TransferId, true));
+        await context.Coordinator.WaitForIdleAsync();
+
+        Assert.DoesNotContain(P2pTransferStatus.Accepted, statuses);
+    }
+
+    [Fact]
+    public async Task A_different_trusted_peer_cannot_acknowledge_an_outgoing_transfer()
+    {
+        var context = CreateContext();
+        var attacker = Peer("와이프 PC", Guid.NewGuid());
+        context.Session.AddConnection(attacker, "attacker-connection");
+        var data = CreateData(8 * 1024 * 1024 + DirectTransferSession.ChunkSize);
+        var source = Path.Combine(_root, "ACK검증.bin");
+        await File.WriteAllBytesAsync(source, data);
+        var handle = await context.Coordinator.OfferAsync(context.Peer, Prepared(source, data));
+        context.Session.Deliver(
+            handle.ConnectionId,
+            context.Peer,
+            P2pTransferMessageKinds.Decision,
+            new TransferDecision(handle.TransferId, true));
+        context.Session.Deliver(
+            handle.ConnectionId,
+            context.Peer,
+            P2pTransferMessageKinds.Resume,
+            new TransferResume(handle.TransferId, 0));
+        await WaitUntilAsync(
+            () => context.Transport.SentChunks.Count == 128,
+            TimeSpan.FromSeconds(5));
+
+        context.Session.Deliver(
+            "attacker-connection",
+            attacker,
+            P2pTransferMessageKinds.Ack,
+            new TransferAck(handle.TransferId, 8 * 1024 * 1024));
+        await Task.Delay(150);
+
+        Assert.Equal(128, context.Transport.SentChunks.Count);
+        await context.Coordinator.DisposeAsync();
+    }
+
+    [Fact]
+    public async Task A_different_trusted_peer_cannot_complete_or_cancel_an_outgoing_transfer()
+    {
+        var context = CreateContext();
+        var attacker = Peer("와이프 PC", Guid.NewGuid());
+        context.Session.AddConnection(attacker, "attacker-connection");
+        var data = CreateData(1024);
+        var source = Path.Combine(_root, "완료검증.bin");
+        await File.WriteAllBytesAsync(source, data);
+        var statuses = new List<P2pTransferStatus>();
+        context.Coordinator.TransferChanged += (_, args) => statuses.Add(args.Status);
+        var handle = await context.Coordinator.OfferAsync(context.Peer, Prepared(source, data));
+        var hash = Convert.ToHexString(SHA256.HashData(data));
+
+        context.Session.Deliver(
+            "attacker-connection",
+            attacker,
+            P2pTransferMessageKinds.Completed,
+            new TransferCompleted(handle.TransferId, hash));
+        context.Session.Deliver(
+            "attacker-connection",
+            attacker,
+            P2pTransferMessageKinds.Cancelled,
+            new TransferCancelled(handle.TransferId, "공격자가 취소했습니다."));
+        await context.Coordinator.WaitForIdleAsync();
+
+        Assert.DoesNotContain(P2pTransferStatus.Completed, statuses);
+        Assert.DoesNotContain(P2pTransferStatus.Cancelled, statuses);
+    }
+
+    [Fact]
+    public async Task A_different_trusted_peer_cannot_cancel_an_incoming_transfer()
+    {
+        var context = CreateContext();
+        var attacker = Peer("와이프 PC", Guid.NewGuid());
+        context.Session.AddConnection(attacker, "attacker-connection");
+        var data = CreateData(1024);
+        var offer = Offer(Guid.NewGuid(), context.Peer, "받을자료.bin", data);
+        var statuses = new List<P2pTransferStatus>();
+        context.Coordinator.TransferChanged += (_, args) => statuses.Add(args.Status);
+        context.Session.Deliver(
+            "trusted-connection",
+            context.Peer,
+            P2pTransferMessageKinds.Offer,
+            offer);
+        await context.Coordinator.WaitForIdleAsync();
+
+        context.Session.Deliver(
+            "attacker-connection",
+            attacker,
+            P2pTransferMessageKinds.Cancelled,
+            new TransferCancelled(offer.TransferId, "공격자가 취소했습니다."));
+        await context.Coordinator.WaitForIdleAsync();
+
+        Assert.DoesNotContain(P2pTransferStatus.Cancelled, statuses);
+        await context.Coordinator.AcceptAsync(offer.TransferId);
+        Assert.Contains(context.Session.SentControls, sent =>
+            sent.PeerDeviceId == context.Peer.DeviceId &&
+            sent.Kind == P2pTransferMessageKinds.Resume);
+    }
+
+    [Fact]
     public async Task Incoming_transfer_writes_only_after_acceptance_then_verifies_moves_and_records_history()
     {
         var context = CreateContext();
@@ -577,6 +723,19 @@ public sealed class P2pTransferCoordinatorTests : IDisposable
             data[index] = (byte)((index * 19 + 7) % 251);
         }
         return data;
+    }
+
+    private static async Task WaitUntilAsync(Func<bool> condition, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (!condition())
+        {
+            if (DateTime.UtcNow >= deadline)
+            {
+                throw new TimeoutException("테스트 조건을 기다리는 시간이 초과되었습니다.");
+            }
+            await Task.Delay(10);
+        }
     }
 
     private static TrustedPeerProfile Peer() => Peer("학원 PC", DefaultSpaceId);

@@ -320,19 +320,19 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
                 await ReceiveOfferAsync(args, Deserialize<TransferOffer>(args.PayloadJson));
                 break;
             case P2pTransferMessageKinds.Decision:
-                await ReceiveDecisionAsync(Deserialize<TransferDecision>(args.PayloadJson));
+                await ReceiveDecisionAsync(args, Deserialize<TransferDecision>(args.PayloadJson));
                 break;
             case P2pTransferMessageKinds.Resume:
-                ReceiveResume(Deserialize<TransferResume>(args.PayloadJson));
+                ReceiveResume(args, Deserialize<TransferResume>(args.PayloadJson));
                 break;
             case P2pTransferMessageKinds.Ack:
-                ReceiveAck(Deserialize<TransferAck>(args.PayloadJson));
+                ReceiveAck(args, Deserialize<TransferAck>(args.PayloadJson));
                 break;
             case P2pTransferMessageKinds.Completed:
-                await ReceiveCompletedAsync(Deserialize<TransferCompleted>(args.PayloadJson));
+                await ReceiveCompletedAsync(args, Deserialize<TransferCompleted>(args.PayloadJson));
                 break;
             case P2pTransferMessageKinds.Cancelled:
-                await ReceiveCancelledAsync(Deserialize<TransferCancelled>(args.PayloadJson));
+                await ReceiveCancelledAsync(args, Deserialize<TransferCancelled>(args.PayloadJson));
                 break;
         }
     }
@@ -388,9 +388,13 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
         RaiseChanged(incoming, "Receive", P2pTransferStatus.WaitingForAcceptance);
     }
 
-    private async Task ReceiveDecisionAsync(TransferDecision decision)
+    private async Task ReceiveDecisionAsync(
+        TrustedControlMessageEventArgs args,
+        TransferDecision decision)
     {
-        if (!_outgoing.TryGetValue(decision.TransferId, out var outgoing) || outgoing.Terminal)
+        if (!_outgoing.TryGetValue(decision.TransferId, out var outgoing) ||
+            outgoing.Terminal ||
+            !MatchesAuthenticatedPeer(outgoing, args))
         {
             return;
         }
@@ -422,10 +426,11 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
         RaiseChanged(outgoing, "Send", P2pTransferStatus.Accepted);
     }
 
-    private void ReceiveResume(TransferResume resume)
+    private void ReceiveResume(TrustedControlMessageEventArgs args, TransferResume resume)
     {
         if (!_outgoing.TryGetValue(resume.TransferId, out var outgoing) ||
-            !outgoing.Accepted || outgoing.SendingStarted || outgoing.Terminal)
+            !outgoing.Accepted || outgoing.SendingStarted || outgoing.Terminal ||
+            !MatchesAuthenticatedPeer(outgoing, args))
         {
             return;
         }
@@ -443,9 +448,10 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
         Track(SendFileAsync(outgoing, resume.Offset));
     }
 
-    private void ReceiveAck(TransferAck ack)
+    private void ReceiveAck(TrustedControlMessageEventArgs args, TransferAck ack)
     {
         if (!_outgoing.TryGetValue(ack.TransferId, out var outgoing) || outgoing.Terminal ||
+            !MatchesAuthenticatedPeer(outgoing, args) ||
             ack.Offset < outgoing.AcknowledgedOffset || ack.Offset > outgoing.SentOffset)
         {
             return;
@@ -457,9 +463,13 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
         RaiseChanged(outgoing, "Send", P2pTransferStatus.Transferring, outgoing.Estimator.Snapshot);
     }
 
-    private async Task ReceiveCompletedAsync(TransferCompleted completed)
+    private async Task ReceiveCompletedAsync(
+        TrustedControlMessageEventArgs args,
+        TransferCompleted completed)
     {
-        if (!_outgoing.TryGetValue(completed.TransferId, out var outgoing) || outgoing.Terminal)
+        if (!_outgoing.TryGetValue(completed.TransferId, out var outgoing) ||
+            outgoing.Terminal ||
+            !MatchesAuthenticatedPeer(outgoing, args))
         {
             return;
         }
@@ -484,7 +494,9 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
         RaiseChanged(outgoing, "Send", P2pTransferStatus.Completed);
     }
 
-    private async Task ReceiveCancelledAsync(TransferCancelled cancelled)
+    private async Task ReceiveCancelledAsync(
+        TrustedControlMessageEventArgs args,
+        TransferCancelled cancelled)
     {
         try
         {
@@ -495,7 +507,9 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
             return;
         }
 
-        if (_outgoing.TryGetValue(cancelled.TransferId, out var outgoing) && !outgoing.Terminal)
+        if (_outgoing.TryGetValue(cancelled.TransferId, out var outgoing) &&
+            !outgoing.Terminal &&
+            MatchesAuthenticatedPeer(outgoing, args))
         {
             outgoing.MarkTerminal();
             outgoing.Cancelled = true;
@@ -509,7 +523,8 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
                 CancellationToken.None);
             RaiseChanged(outgoing, "Send", P2pTransferStatus.Cancelled, errorMessage: cancelled.Reason);
         }
-        if (_incoming.TryGetValue(cancelled.TransferId, out var incoming))
+        if (_incoming.TryGetValue(cancelled.TransferId, out var incoming) &&
+            MatchesAuthenticatedPeer(incoming, args))
         {
             incoming.Session.Cancel();
             await WriteHistoryAsync(
@@ -749,6 +764,12 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
             relation.SpaceId == offer.SpaceId &&
             relation.OwnerDeviceId == offer.SpaceOwnerDeviceId &&
             string.Equals(relation.SpaceName, offer.SpaceName, StringComparison.Ordinal)) == true;
+
+    private static bool MatchesAuthenticatedPeer(
+        TransferBase transfer,
+        TrustedControlMessageEventArgs args) =>
+        transfer.Peer.DeviceId == args.Peer.DeviceId &&
+        string.Equals(transfer.ConnectionId, args.ConnectionId, StringComparison.Ordinal);
 
     private void RaiseChanged(
         TransferBase transfer,
