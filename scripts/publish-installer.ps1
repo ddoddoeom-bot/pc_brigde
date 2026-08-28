@@ -1,6 +1,10 @@
 [CmdletBinding()]
 param(
-    [string]$OutputRoot = "artifacts"
+    [string]$OutputRoot = "artifacts",
+    [string]$CertificatePath,
+    [string]$CertificatePasswordEnvironmentVariable = "PCBRIDGE_SIGNING_PASSWORD",
+    [string]$TimestampUrl = "http://timestamp.digicert.com",
+    [string]$SignToolPath
 )
 
 $ErrorActionPreference = "Stop"
@@ -24,6 +28,8 @@ $publishWorking = [System.IO.Path]::GetFullPath((Join-Path $resolvedOutputRoot "
 $wixOutput = [System.IO.Path]::GetFullPath((Join-Path $resolvedOutputRoot ".pcbridge-wix-output"))
 $msiOutput = [System.IO.Path]::GetFullPath((Join-Path $resolvedOutputRoot "PCBridge-Setup.msi"))
 $manualName = [string]::Concat([char[]](0xC0AC, 0xC6A9, 0xC124, 0xBA85, 0xC11C)) + ".md"
+$downloadName = [string]::Concat([char[]](0xB2E4, 0xC6B4, 0xB85C, 0xB4DC))
+$downloadSegmentPattern = [regex]::Escape($downloadName)
 
 foreach ($path in @($installedOutput, $publishWorking, $wixOutput, $msiOutput)) {
     Assert-ArtifactChild $path
@@ -70,10 +76,26 @@ try {
         }
     }
     if (Get-ChildItem -LiteralPath $publishWorking -Recurse -Force | Where-Object {
-        $_.FullName -match "[\\/](\.pcbridge|다운로드|temp|logs)([\\/]|$)" -or
+        $_.FullName -match "[\\/](\.pcbridge|$downloadSegmentPattern|temp|logs)([\\/]|$)" -or
         $_.Name -in @("PcBridge.Server.exe", "PCBridge.Relay.exe")
     }) {
         throw "설치형 게시물에 사용자 데이터 또는 서버 파일이 포함됐습니다."
+    }
+
+    $signParameters = $null
+    if (-not [string]::IsNullOrWhiteSpace($CertificatePath)) {
+        $signParameters = @{
+            CertificatePath = $CertificatePath
+            CertificatePasswordEnvironmentVariable = $CertificatePasswordEnvironmentVariable
+            TimestampUrl = $TimestampUrl
+        }
+        if (-not [string]::IsNullOrWhiteSpace($SignToolPath)) {
+            $signParameters.SignToolPath = $SignToolPath
+        }
+        & (Join-Path $PSScriptRoot "sign-artifact.ps1") @signParameters -Path (Join-Path $publishWorking "PCBridge.exe")
+    }
+    else {
+        Write-Host "서명 상태: 서명 안 함 · 로컬 개발 빌드"
     }
 
     dotnet build (Join-Path $workspacePath "installer/PcBridge.Installer/PcBridge.Installer.wixproj") `
@@ -85,6 +107,9 @@ try {
     $builtMsi = Get-ChildItem -LiteralPath $wixOutput -Recurse -Filter "PCBridge-Setup.msi" -File | Select-Object -First 1
     if ($null -eq $builtMsi) { throw "빌드된 MSI를 찾을 수 없습니다." }
     Copy-Item -LiteralPath $builtMsi.FullName -Destination $msiOutput -Force
+    if ($null -ne $signParameters) {
+        & (Join-Path $PSScriptRoot "sign-artifact.ps1") @signParameters -Path $msiOutput
+    }
 
     $windowsInstaller = New-Object -ComObject WindowsInstaller.Installer
     $database = $windowsInstaller.GetType().InvokeMember(

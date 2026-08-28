@@ -64,6 +64,7 @@
 
 - `다운로드/`: 모든 PC가 볼 수 있는 검증 완료 실제 파일. 평문으로 저장됩니다.
 - `.pcbridge/hosts/<HostKey>/secure.dat`: 해당 Windows PC의 PIN 보호 장치 신원, 개인키, 연결 공간과 신뢰 목록.
+- `.pcbridge/hosts/<HostKey>/secure.dat.hostkey`: Windows DPAPI로 보호한 해당 PC·사용자 전용 보조키. 다른 PC로 복사해도 열 수 없습니다.
 - `.pcbridge/hosts/<HostKey>/history.json`: 해당 Windows PC의 로컬 전송 기록.
 - `.pcbridge/hosts/<HostKey>/temp/`: 해당 Windows PC의 전송 준비 ZIP과 이어받기 임시 파일.
 - `.pcbridge/hosts/<HostKey>/webview/`: 해당 Windows PC의 숨겨진 P2P 엔진 데이터.
@@ -86,7 +87,9 @@ FAT32는 4GB가 넘는 단일 파일을 저장하지 못합니다. 큰 파일에
 
 ## 기존 버전에서 갱신할 때
 
-새 `PCBridge.exe`, `P2pAssets` 폴더, `사용설명서.md`만 기존 포터블 폴더에 덮어씁니다. `.pcbridge`와 `다운로드`는 삭제하지 마세요.
+새 `PCBridge.exe`, `P2pAssets\PEERJS-LICENSE.txt`, `사용설명서.md`만 기존 포터블 폴더에 덮어씁니다. P2P 실행 엔진은 변조 방지를 위해 EXE 안에 내장되므로 예전 `P2pAssets\engine.html`과 `peerjs.min.js`는 더 이상 사용하지 않습니다. `.pcbridge`와 `다운로드`는 삭제하지 마세요.
+
+처음 PIN을 정상 입력하면 기존 Vault v1은 같은 장치 ID와 신뢰 관계를 유지한 채 DPAPI 보조키를 쓰는 Vault v2로 자동 전환됩니다. 전환 전 원본은 같은 폴더의 `secure.dat.pre-v2.bak`에 한 번만 보관됩니다.
 
 예전 루트 `.pcbridge/secure.dat`가 있으면 최초로 PIN을 올바르게 입력한 Windows PC가 그 프로필을 한 번 가져옵니다. 원본은 백업한 뒤 그 PC의 `.pcbridge/hosts/<HostKey>/`로 옮겨지며, 다른 PC가 같은 프로필을 복제해 장치 충돌을 만들 수 없도록 소유 정보가 기록됩니다. 이후 다른 PC는 `이 PC 등록`으로 별도 장치를 만듭니다.
 
@@ -102,7 +105,7 @@ FAT32는 4GB가 넘는 단일 파일을 저장하지 못합니다. 큰 파일에
 
 한 번 연결 승인을 마친 PC는 암호화된 로컬 보관소에 신뢰 관계를 저장합니다. 양쪽 앱을 다시 실행하고 각자의 8자리 PIN으로 잠금을 풀면 별도의 연결 코드 없이 적은 메모리로 시간차 재탐색을 계속하며, 다시 온라인이 된 뒤 양방향 수동 승인 전송을 사용할 수 있습니다. 이미 온라인인 PC에서 `새로고침`을 눌러도 중복 연결을 만들지 않습니다.
 
-백신이나 SmartScreen은 코드 서명이 없는 개인용 실행 파일을 경고할 수 있습니다. 출처를 확인한 동일한 프로그램만 실행하세요.
+백신이나 SmartScreen은 코드 서명이 없는 개인용 실행 파일을 경고할 수 있습니다. 공식 배포에는 신뢰된 RSA 코드 서명 인증서와 타임스탬프를 적용해야 하며, 서명하지 않은 로컬 개발 빌드는 출처와 SHA-256을 직접 확인하세요.
 
 ## 개발자용 빌드
 
@@ -116,10 +119,18 @@ dotnet test .\PcBridge.slnx -c Release
 
 완성물은 `artifacts/PCBridge-Portable`, `artifacts/PCBridge-Portable.zip`, `artifacts/PCBridge-Installed`, `artifacts/PCBridge-Setup.msi`로 생성됩니다. 포터블 게시 스크립트는 기존 폴더의 `.pcbridge`와 `다운로드`를 보존합니다. ZIP과 MSI에는 인증정보·기존 다운로드·중계 또는 서버 실행 파일을 넣지 않습니다.
 
-현재 제품 버전의 단일 원본은 `Directory.Build.props`이며 설정 화면에는 `버전 0.4`로 표시됩니다. 이전 1.x 설치본에서 바로 갱신할 수 있도록 MSI 내부 호환 버전은 같은 원본에서 `1.4.0`으로 자동 파생됩니다. 이는 설치 순서 판정용이며 앱과 EXE의 제품 버전은 `0.4.0`입니다. 위의 개별 게시 스크립트는 현재 버전을 유지합니다. 다음 공식 릴리스를 만들 때는 아래 명령 하나를 사용하며, 앱 버전을 한 번만 0.1 올린 뒤 포터블 ZIP과 MSI를 함께 생성합니다.
+현재 제품 버전의 단일 원본은 `Directory.Build.props`이며 설정 화면에는 `버전 0.5`로 표시됩니다. 이전 1.x 설치본에서 바로 갱신할 수 있도록 MSI 내부 호환 버전은 같은 원본에서 `1.5.0`으로 자동 파생됩니다. 이는 설치 순서 판정용이며 앱과 EXE의 제품 버전은 `0.5.0`입니다. 위의 개별 게시 스크립트는 현재 버전을 유지합니다. 다음 공식 릴리스를 만들 때는 아래 명령 하나를 사용하며, 앱 버전을 한 번만 0.1 올린 뒤 포터블 ZIP과 MSI를 함께 생성합니다.
 
 ```powershell
 .\scripts\publish-release.ps1
+```
+
+신뢰된 PFX 코드 서명 인증서가 준비된 공식 배포는 비밀번호를 파일이나 명령 인수에 적지 않고 환경 변수로 전달합니다. EXE를 먼저 서명하고 MSI 생성 후 MSI도 서명하며, 신뢰 체인 검증이 실패하면 배포가 중단됩니다.
+
+```powershell
+$env:PCBRIDGE_SIGNING_PASSWORD = '<PFX 비밀번호>'
+.\scripts\publish-release.ps1 -CertificatePath 'C:\secure\pcbridge-code-signing.pfx'
+Remove-Item Env:\PCBRIDGE_SIGNING_PASSWORD
 ```
 
 ### 남은 실제 장치 검증

@@ -48,6 +48,34 @@ public sealed class ReleaseVersionScriptTests : IDisposable
         Assert.Equal("0.4.0", (await File.ReadAllTextAsync(Path.Combine(_root, "installer-version.txt"))).Trim());
     }
 
+    [Fact]
+    public async Task Combined_release_passes_signing_inputs_to_both_distribution_builds()
+    {
+        Directory.CreateDirectory(_root);
+        var versionProps = Path.Combine(_root, "Directory.Build.props");
+        await File.WriteAllTextAsync(versionProps, Props("0.4.0"));
+        var portableProbe = Path.Combine(_root, "portable-signing-probe.ps1");
+        var installerProbe = Path.Combine(_root, "installer-signing-probe.ps1");
+        await File.WriteAllTextAsync(portableProbe, SigningProbeScript("portable-signing.txt"));
+        await File.WriteAllTextAsync(installerProbe, SigningProbeScript("installer-signing.txt"));
+        var script = Path.Combine(FindWorkspaceRoot(), "scripts", "publish-release.ps1");
+        var certificate = Path.Combine(_root, "release certificate.pfx");
+
+        await RunPowerShellAsync(
+            script,
+            "-VersionProps", versionProps,
+            "-PortableScript", portableProbe,
+            "-InstallerScript", installerProbe,
+            "-OutputRoot", _root,
+            "-CertificatePath", certificate,
+            "-CertificatePasswordEnvironmentVariable", "PCBRIDGE_RELEASE_PASSWORD",
+            "-TimestampUrl", "https://timestamp.example.test");
+
+        const string expected = "release certificate.pfx|PCBRIDGE_RELEASE_PASSWORD|https://timestamp.example.test";
+        Assert.Equal(expected, await File.ReadAllTextAsync(Path.Combine(_root, "portable-signing.txt")));
+        Assert.Equal(expected, await File.ReadAllTextAsync(Path.Combine(_root, "installer-signing.txt")));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
@@ -61,6 +89,11 @@ public sealed class ReleaseVersionScriptTests : IDisposable
         var escapedProps = versionProps.Replace("'", "''", StringComparison.Ordinal);
         return $"param([string]$OutputRoot) [xml]$doc = Get-Content -LiteralPath '{escapedProps}' -Raw; Set-Content -LiteralPath (Join-Path $OutputRoot '{outputName}') -Value $doc.Project.PropertyGroup.PcBridgeVersion -NoNewline";
     }
+
+    private static string SigningProbeScript(string outputName) =>
+        $"param([string]$OutputRoot,[string]$CertificatePath,[string]$CertificatePasswordEnvironmentVariable,[string]$TimestampUrl,[string]$SignToolPath) " +
+        $"$value = [System.IO.Path]::GetFileName($CertificatePath) + '|' + $CertificatePasswordEnvironmentVariable + '|' + $TimestampUrl; " +
+        $"Set-Content -LiteralPath (Join-Path $OutputRoot '{outputName}') -Value $value -NoNewline";
 
     private static void AssertVersion(string path, string product)
     {

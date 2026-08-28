@@ -1,6 +1,10 @@
 [CmdletBinding()]
 param(
-    [string]$OutputRoot = "artifacts"
+    [string]$OutputRoot = "artifacts",
+    [string]$CertificatePath,
+    [string]$CertificatePasswordEnvironmentVariable = "PCBRIDGE_SIGNING_PASSWORD",
+    [string]$TimestampUrl = "http://timestamp.digicert.com",
+    [string]$SignToolPath
 )
 
 $ErrorActionPreference = "Stop"
@@ -24,6 +28,8 @@ $publishWorking = [System.IO.Path]::GetFullPath((Join-Path $resolvedOutputRoot "
 $zipOutput = [System.IO.Path]::GetFullPath((Join-Path $resolvedOutputRoot "PCBridge-Portable.zip"))
 $zipWorking = [System.IO.Path]::GetFullPath((Join-Path $resolvedOutputRoot ".PCBridge-Portable.new.zip"))
 $manualName = [string]::Concat([char[]](0xC0AC, 0xC6A9, 0xC124, 0xBA85, 0xC11C)) + ".md"
+$downloadName = [string]::Concat([char[]](0xB2E4, 0xC6B4, 0xB85C, 0xB4DC))
+$downloadSegmentPattern = [regex]::Escape($downloadName)
 Assert-WorkspaceChild $clientOutput
 Assert-WorkspaceChild $publishWorking
 Assert-WorkspaceChild $zipOutput
@@ -69,6 +75,23 @@ try {
         }
     }
 
+    $publishedExecutable = Join-Path $publishWorking "PCBridge.exe"
+    if (-not [string]::IsNullOrWhiteSpace($CertificatePath)) {
+        $signParameters = @{
+            Path = $publishedExecutable
+            CertificatePath = $CertificatePath
+            CertificatePasswordEnvironmentVariable = $CertificatePasswordEnvironmentVariable
+            TimestampUrl = $TimestampUrl
+        }
+        if (-not [string]::IsNullOrWhiteSpace($SignToolPath)) {
+            $signParameters.SignToolPath = $SignToolPath
+        }
+        & (Join-Path $PSScriptRoot "sign-artifact.ps1") @signParameters
+    }
+    else {
+        Write-Host "서명 상태: 서명 안 함 · 로컬 개발 빌드"
+    }
+
     if (Test-Path -LiteralPath $zipWorking) {
         Remove-Item -LiteralPath $zipWorking -Force
     }
@@ -77,7 +100,7 @@ try {
     $zip = [System.IO.Compression.ZipFile]::OpenRead($zipWorking)
     try {
         $entryNames = @($zip.Entries | ForEach-Object { $_.FullName.Replace("\", "/") })
-        if ($entryNames | Where-Object { $_ -match "(^|/)\.pcbridge(/|$)" -or $_ -match "(^|/)다운로드(/|$)" }) {
+        if ($entryNames | Where-Object { $_ -match "(^|/)\.pcbridge(/|$)" -or $_ -match "(^|/)$downloadSegmentPattern(/|$)" }) {
             throw "포터블 ZIP에 PC별 인증정보 또는 다운로드 파일이 포함됐습니다."
         }
         $zipExecutables = @($entryNames | Where-Object { $_.EndsWith(".exe", [System.StringComparison]::OrdinalIgnoreCase) })
