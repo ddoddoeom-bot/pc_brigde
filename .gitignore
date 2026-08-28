@@ -8,3 +8,4 @@ src/PcBridge.Server/data/
 *.user
 *.suo
 *.log
+.worktrees/
