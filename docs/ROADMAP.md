@@ -4,9 +4,9 @@
 
 ## 현재 상태
 
-**v0.4 게스트 재실행 즉시 재탐색·동시 연결 충돌 복구 완료 — 실제 A/B 장시간 전송 실기 검증 대기**
+**v0.5 P2P·Vault·배포 보안 보강 완료 — 신뢰 코드서명과 실제 A/B 장시간 전송 실기 검증 대기**
 
-시안 1의 카드 전체 다중 선택, 전체 선택·전체 해제, 명시적 선택 요약을 유지한다. 포터블과 MSI 설치형은 각각 독립된 장치 경로와 최초 숫자 8자리 PIN을 사용한다. v0.4에서는 먼저 켜진 PC의 미완료 연결이 나중에 켜진 PC를 막는 문제를 해결했다. 실제 연결을 시작하지 못한 반복은 재시도 단계를 소모하지 않으며, 5초 동안 열리지 않은 P2P 연결은 슬롯을 해제하고 다시 탐색한다. 양쪽이 동시에 같은 세션을 열 때는 안정적인 단일 방향으로 수렴한다. 앱·파일·설정 화면 버전은 `Directory.Build.props`의 `PcBridgeVersion` 한 곳에서 파생하며 현재 표시 버전은 0.4이고 MSI 설치 순서용 호환 버전은 1.4.0이다. 실제 두 물리 PC에서 128MiB 이상 장시간 전송과 네트워크 단절은 최종 배포 게이트로 남긴다.
+시안 1의 카드 전체 다중 선택, 전체 선택·전체 해제, 명시적 선택 요약과 직접 P2P 전용 규칙을 유지한다. v0.5는 P2P 실행 자산을 서명 대상 어셈블리에 넣고 WebView2·전송 프로토콜의 신뢰 경계를 제한했다. 기존 보관소는 올바른 숫자 8자리 PIN으로 처음 열 때 장치 신원·연결 공간·신뢰 관계·테마·기록을 유지한 채 DPAPI host pepper 기반 v2로 원자 이전된다. 실제 다운로드 파일은 암호화하거나 삭제하지 않는다. 현재 앱 버전은 0.5.0, MSI 설치 순서용 호환 버전은 1.5.0이다. 자동 테스트와 로컬 동시 실행 스모크는 통과했으며 신뢰 코드서명 인증서 적용과 두 물리 PC의 128MiB 이상 장시간 전송·네트워크 단절은 최종 배포 게이트로 남긴다.
 
 상세 실행 문서:
 
@@ -14,6 +14,8 @@
 - 구현 계획: `docs/superpowers/plans/2026-08-24-pc-bridge-stabilization-ux.md`
 - v0.3 명세: `docs/superpowers/specs/2026-08-28-pc-bridge-lifecycle-reconnect-version-design.md`
 - v0.3 구현 계획: `docs/superpowers/plans/2026-08-28-pc-bridge-lifecycle-reconnect-version.md`
+- v0.5 보안 명세: `docs/superpowers/specs/2026-08-28-pc-bridge-security-hardening-design.md`
+- v0.5 구현 계획: `docs/superpowers/plans/2026-08-28-pc-bridge-security-hardening.md`
 - 다음 작업 체크리스트: `docs/NEXT_BUILD_TODO.md`
 - 현재 깨끗한 후보: `artifacts/.staging-command-refresh-final-20260825/PCBridge-Portable.zip`
 - 현재 표준 배포본: `artifacts/PCBridge-Portable.zip`
@@ -92,6 +94,20 @@
 - [ ] A와 B에 동일 빌드 설치 후 실행파일 SHA-256 일치
 - [ ] 기존 PIN·장치 이름·신뢰 관계·히스토리 유지
 - [ ] A→B 및 B→A 최종 수락 전송 통과
+
+### 5단계 — v0.5 보안 보강과 서명 배포
+
+- [x] P2P 엔진 자산을 내장하고 승인 SHA-256으로 실행 전 검증
+- [x] WebView2 출처·탐색·호스트 기능과 메시지 크기 제한
+- [x] 제어 메시지를 상대 장치 ID와 인증 연결 ID에 귀속
+- [x] 파일명·manifest·취소 사유·JSON 경계값 검증
+- [x] 기존 데이터를 유지하는 Vault v2 원자 이전과 DPAPI host pepper 적용
+- [x] 알려진 취약 NuGet 패키지와 추적 저장소 비밀 패턴 0개 확인
+- [x] EXE/MSI 선택적 Authenticode 서명·검증·실패 중단 파이프라인 구현
+- [x] 전체 Release 테스트 247/247와 보안·소유권 분석 경고 0건 확인
+- [x] 포터블 ZIP 사용자 데이터·외부 엔진 파일 미포함 및 v0.5.0/1.5.0 버전 확인
+- [ ] 신뢰 코드서명 인증서로 EXE/MSI를 서명하고 Authenticode `Valid` 확인
+- [ ] 두 물리 PC에서 동일 v0.5 해시, 기존 신뢰 관계 유지, 대용량 왕복 전송 확인
 
 ## 이후 후보
 

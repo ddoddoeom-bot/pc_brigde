@@ -153,6 +153,33 @@
 
 현재 실행 중인 v0.3 설치형 프로세스를 강제 종료하지 않기 위해 이 세션에서는 v0.4 MSI 실제 덮어쓰기 설치를 하지 않았다. 실제 두 PC 교체 검증은 양쪽 앱을 정상 종료한 뒤 진행한다.
 
+## 2026-08-28 v0.5 보안 보강 검증 결과
+
+- [x] P2P 엔진 HTML/JavaScript를 어셈블리 내장 리소스로 전환하고 승인된 SHA-256과 다르면 실행 전 복구·거부한다.
+- [x] WebView2의 호스트 객체, 프레임 탐색, 외부 WebMessage 출처와 1MiB 초과 제어 메시지를 차단한다.
+- [x] Offer·manifest·파일명·취소 사유에 상한을 적용하고 경로, 예약 장치명, ADS, 제어 문자, 후행 점·공백을 거부한다.
+- [x] 수락·재개·ACK·완료·취소를 최초 상대 장치 ID와 인증 연결 ID에 묶어 다른 신뢰 PC 또는 오래된 연결의 위조 제어를 무시한다.
+- [x] 기존 Vault v1은 올바른 PIN으로 연 뒤 프로필 값을 유지한 채 DPAPI CurrentUser host pepper를 사용하는 v2로 원자 이전하며 `.pre-v2.bak`을 한 번 남긴다.
+- [x] 잘못된 v1 PIN은 pepper나 백업을 만들지 않고 기존 파일을 변경하지 않는다.
+- [x] 실제 다운로드 파일은 암호화하지 않으며 초기화 시에도 다운로드 폴더를 삭제하지 않는다.
+- [x] 전체 Release 테스트 247/247 통과: Core 94, Client 146, Server 7.
+- [x] Release 전체 분석기 빌드 오류 0, 보안·소유권 경고 0. 기존 일반 품질 경고는 중복 출력 제거 기준 286개이며 이번 보안 릴리스의 별도 리팩터링 대상으로 남긴다.
+- [x] NuGet 알려진 취약 패키지 0개, 추적 파일 내 개인키·GitHub 토큰 패턴 0개, `.pcbridge`·`다운로드`·PFX/PEM/KEY·`secure.dat*` 추적 0개.
+- [x] 두 개의 깨끗한 포터블 복제본을 동시에 10초 실행해 프로세스 생존, 각자 `.pcbridge`와 `다운로드` 생성, 정상 창 종료를 확인했다.
+- [x] 실제 PeerJS 자동 E2E에서 신규 페어링, 시간차 시작, 잠금·해제 재접속, 두 Vault 재로딩 후 연결 코드 없는 양방향 전송을 확인했다.
+- [x] 앱 ProductVersion `0.5.0`, FileVersion `0.5.0.0`; MSI 호환 ProductVersion `1.5.0`.
+- [x] ZIP 항목 6개·EXE 1개이며 `.pcbridge`·`다운로드`·외부 `engine.html`·`peerjs.min.js`는 0개다.
+- [x] 설치 게시 폴더에도 외부 `engine.html`·`peerjs.min.js`가 없다.
+- [x] 자체 서명 인증서를 사용한 SHA-256 Authenticode 성공 및 잘못된 비밀번호 실패 시 원본 해시 보존 테스트가 통과했다.
+- [ ] 신뢰 코드서명 인증서가 제공되지 않아 현재 표준 EXE/MSI는 `NotSigned`다. 이 산출물은 Windows SmartScreen 경고 제거용 최종 서명본이 아니다.
+- [ ] 두 물리 PC에서 128MiB 이상 장시간 왕복 전송, 실제 네트워크 단절·복구, 디스크 공간 부족을 검증한다.
+
+최종 v0.5 산출물:
+
+- 포터블 EXE SHA-256: `99F6BA2F9BA1AA4D410962391410C97045F9B1634A9962EAC6FE7A24799F9B7E`
+- 포터블 ZIP SHA-256: `9526405178A9A98D6216668DD8EFC01CF31B4DF8BD65300F1BFD39E3C99AEB23`
+- MSI SHA-256: `6F18C32A6A233DB3F53C399F870C673F419DBA8C32A9C50E5057A1EE2B4AF25B`
+
 ### 새 후보 게시물
 
 - 경로: `artifacts/.staging-final-20260825/PCBridge-Portable.zip`
@@ -168,3 +195,4 @@
 - 백그라운드 예외 뒤 전송이 대기 상태에 영구 고정됨
 - A/B가 서로 다른 실행 파일 버전을 사용함
 - 자동 테스트 또는 Release 빌드 실패
+- 서명 배포를 요청했는데 EXE 또는 MSI의 Authenticode 상태가 `Valid`가 아님
