@@ -1,4 +1,5 @@
 using PcBridge.Client.P2p;
+using PcBridge.Client.Services;
 using PcBridge.Client.ViewModels;
 using PcBridge.Core.Contracts;
 using PcBridge.Core.P2p;
@@ -258,8 +259,13 @@ public sealed class MainViewModelP2pTests : IDisposable
         await viewModel.CreateProfileAsync("노트북", "12345678", "12345678");
 
         Assert.False(viewModel.CanCreatePairing);
-        var created = await PortableVault.UnlockAsync(viewModel.RuntimePaths.VaultFile, "12345678");
-        Assert.Equal(viewModel.CurrentHostKey, created.BoundHostKey);
+        var created = await UnlockCurrentAsync(viewModel, "12345678");
+        Assert.False(created.Migrated);
+        Assert.Equal(viewModel.CurrentHostKey, created.Profile.BoundHostKey);
+        Assert.Contains(
+            "\"Version\":2",
+            await File.ReadAllTextAsync(viewModel.RuntimePaths.VaultFile),
+            StringComparison.Ordinal);
 
         await viewModel.CreateOwnedSpaceAsync("노트북 연결 공간");
 
@@ -276,8 +282,8 @@ public sealed class MainViewModelP2pTests : IDisposable
 
         await viewModel.SelectThemeCommand.ExecuteAsync(purple);
 
-        var saved = await PortableVault.UnlockAsync(viewModel.RuntimePaths.VaultFile, "12345678");
-        Assert.Equal("purple", saved.ThemeKey);
+        var saved = await UnlockCurrentAsync(viewModel, "12345678");
+        Assert.Equal("purple", saved.Profile.ThemeKey);
         Assert.True(purple.IsSelected);
         viewModel.Dispose();
 
@@ -306,8 +312,9 @@ public sealed class MainViewModelP2pTests : IDisposable
 
         Assert.True(reloaded.IsUnlocked);
         Assert.True(File.Exists(reloaded.RuntimePaths.VaultFile));
-        var migrated = await PortableVault.UnlockAsync(reloaded.RuntimePaths.VaultFile, "12345678");
-        Assert.Equal(reloaded.CurrentHostKey, migrated.BoundHostKey);
+        var migrated = await UnlockCurrentAsync(reloaded, "12345678");
+        Assert.Equal(reloaded.CurrentHostKey, migrated.Profile.BoundHostKey);
+        Assert.False(migrated.Migrated);
     }
 
     [Fact]
@@ -334,9 +341,9 @@ public sealed class MainViewModelP2pTests : IDisposable
 
         Assert.DoesNotContain(reloaded.JoinedSpaces, space => space.Id == laptopSpace.SpaceId);
         Assert.Contains(reloaded.JoinedSpaces, space => space.Id == wifeSpace.SpaceId);
-        var saved = await PortableVault.UnlockAsync(reloaded.RuntimePaths.VaultFile, "12345678");
-        Assert.DoesNotContain(laptop.DeviceId, saved.TrustedPeers!.Keys);
-        Assert.Contains(wife.DeviceId, saved.TrustedPeers.Keys);
+        var saved = await UnlockCurrentAsync(reloaded, "12345678");
+        Assert.DoesNotContain(laptop.DeviceId, saved.Profile.TrustedPeers!.Keys);
+        Assert.Contains(wife.DeviceId, saved.Profile.TrustedPeers.Keys);
     }
 
     [Fact]
@@ -355,12 +362,14 @@ public sealed class MainViewModelP2pTests : IDisposable
     {
         using var viewModel = CreateViewModel();
         await viewModel.CreateProfileAsync("노트북", "12345678", "12345678");
+        Assert.True(File.Exists(viewModel.RuntimePaths.VaultFile + ".hostkey"));
         var downloaded = Path.Combine(viewModel.RuntimePaths.DownloadDirectory, "보존.txt");
         await File.WriteAllTextAsync(downloaded, "keep");
 
         await viewModel.ResetPortableDeviceAsync();
 
         Assert.False(File.Exists(viewModel.RuntimePaths.VaultFile));
+        Assert.False(File.Exists(viewModel.RuntimePaths.VaultFile + ".hostkey"));
         Assert.True(File.Exists(downloaded));
         Assert.False(viewModel.HasVault);
         Assert.Empty(viewModel.ErrorMessage);
@@ -386,6 +395,14 @@ public sealed class MainViewModelP2pTests : IDisposable
         var hostKey = HostKey.FromStableMachineId("test-machine-" + Guid.NewGuid().ToString("N"));
         return new MainViewModel(PortablePaths.CreateForHost(_root, hostKey), hostKey);
     }
+
+    private static Task<VaultUnlockResult> UnlockCurrentAsync(
+        MainViewModel viewModel,
+        string pin) =>
+        PortableVault.UnlockProtectedAsync(
+            viewModel.RuntimePaths.VaultFile,
+            pin,
+            new WindowsVaultPepperProvider());
 
     private static string FindMainViewModelSourceFile()
     {

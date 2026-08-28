@@ -20,6 +20,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     private readonly string _hostKey;
     private readonly LocalHistoryRepository _historyRepository;
     private readonly PayloadPreparer _payloadPreparer;
+    private readonly IVaultPepperProvider _vaultPepperProvider;
     private readonly HashSet<DeviceSelectionViewModel> _trackedDevices = [];
     private readonly SemaphoreSlim _p2pLifecycleGate = new(1, 1);
     private readonly object _disposeSync = new();
@@ -83,6 +84,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             throw new ArgumentException("현재 PC의 호스트 경로가 일치하지 않습니다.", nameof(paths));
         _historyRepository = new LocalHistoryRepository(_paths.HistoryFile);
         _payloadPreparer = new PayloadPreparer(_paths);
+        _vaultPepperProvider = new WindowsVaultPepperProvider();
         var legacyState = LegacyProfileClaimService.GetState(_paths, _hostKey);
         _needsLegacyMigration = !File.Exists(_paths.VaultFile) &&
             legacyState == LegacyProfileState.Claimable;
@@ -359,7 +361,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
                 new Dictionary<Guid, string>(),
                 BoundHostKey: _hostKey);
             var profile = PortableProfileMigrator.EnsureCurrent(baseProfile).Profile;
-            await PortableVault.CreateAsync(_paths.VaultFile, pin, profile);
+            await PortableVault.CreateProtectedAsync(
+                _paths.VaultFile,
+                pin,
+                profile,
+                _vaultPepperProvider);
             HasVault = true;
             NeedsLegacyMigration = false;
             _pin = pin;
@@ -397,9 +403,24 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         IsBusy = true;
         try
         {
-            var unlocked = File.Exists(_paths.VaultFile)
-                ? await PortableVault.UnlockAsync(_paths.VaultFile, pin)
-                : await LegacyProfileClaimService.ClaimAsync(_paths, pin, _hostKey);
+            PortableProfile unlocked;
+            if (File.Exists(_paths.VaultFile))
+            {
+                var result = await PortableVault.UnlockProtectedAsync(
+                    _paths.VaultFile,
+                    pin,
+                    _vaultPepperProvider);
+                unlocked = result.Profile;
+            }
+            else
+            {
+                await LegacyProfileClaimService.ClaimAsync(_paths, pin, _hostKey);
+                var result = await PortableVault.UnlockProtectedAsync(
+                    _paths.VaultFile,
+                    pin,
+                    _vaultPepperProvider);
+                unlocked = result.Profile;
+            }
             if (unlocked.BoundHostKey is not null &&
                 !string.Equals(unlocked.BoundHostKey, _hostKey, StringComparison.Ordinal))
             {
@@ -413,7 +434,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             {
                 var backup = _paths.VaultFile + ".pre-p2p.bak";
                 if (!File.Exists(backup)) File.Copy(_paths.VaultFile, backup);
-                await PortableVault.CreateAsync(_paths.VaultFile, pin, migration.Profile);
+                await PortableVault.CreateProtectedAsync(
+                    _paths.VaultFile,
+                    pin,
+                    migration.Profile,
+                    _vaultPepperProvider);
             }
 
             _failedPinAttempts = 0;
@@ -601,7 +626,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         {
             await LockAsync();
             await LegacyProfileClaimService.RetireForHostAsync(_paths, _hostKey);
-            if (File.Exists(_paths.VaultFile)) File.Delete(_paths.VaultFile);
+            foreach (var securityPath in new[]
+            {
+                _paths.VaultFile,
+                _paths.VaultFile + ".hostkey",
+                _paths.VaultFile + ".pre-v2.bak",
+                _paths.VaultFile + ".pre-p2p.bak"
+            })
+            {
+                if (File.Exists(securityPath)) File.Delete(securityPath);
+            }
             if (File.Exists(_paths.HistoryFile)) File.Delete(_paths.HistoryFile);
             foreach (var partial in Directory.EnumerateFiles(_paths.TempDirectory, "*.partial"))
             {
@@ -1123,7 +1157,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     }
 
     private ProfilePersistenceQueue CreateProfilePersistenceQueue(string pin) =>
-        new((profile, ct) => PortableVault.CreateAsync(_paths.VaultFile, pin, profile, ct));
+        new((profile, ct) => PortableVault.CreateProtectedAsync(
+            _paths.VaultFile,
+            pin,
+            profile,
+            _vaultPepperProvider,
+            ct));
 
     private Task FlushProfilePersistenceAsync() =>
         _profilePersistence?.FlushAsync() ?? Task.CompletedTask;
