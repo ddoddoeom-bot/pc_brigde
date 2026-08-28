@@ -26,10 +26,7 @@ public sealed class PartialTransferStore
     public async Task<long> PrepareAsync(TransferOffer offer, CancellationToken ct = default)
     {
         ArgumentNullException.ThrowIfNull(offer);
-        if (offer.Manifest.TotalBytes < 0)
-        {
-            throw new InvalidDataException("받을 파일 크기가 올바르지 않습니다.");
-        }
+        P2pProtocolLimits.ValidateOffer(offer);
 
         var storageError = _acceptanceValidator(offer.Manifest.TotalBytes);
         if (storageError is not null)

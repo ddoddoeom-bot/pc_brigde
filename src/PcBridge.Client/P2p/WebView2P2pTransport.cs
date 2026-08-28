@@ -11,7 +11,6 @@ public sealed class WebView2P2pTransport : IP2pTransport
 {
     private const int ReceiveSlotCount = 4;
     private const int ChunkCapacity = 64 * 1024;
-    private const int MaximumWebMessageCharacters = 1024 * 1024;
     private static readonly TimeSpan EngineTimeout = TimeSpan.FromSeconds(20);
     private static readonly TimeSpan CommandTimeout = TimeSpan.FromSeconds(30);
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
@@ -313,7 +312,7 @@ public sealed class WebView2P2pTransport : IP2pTransport
             }
 
             var messageJson = args.WebMessageAsJson;
-            if (messageJson.Length > MaximumWebMessageCharacters)
+            if (messageJson.Length > P2pProtocolLimits.MaximumControlMessageCharacters)
             {
                 throw new InvalidDataException("P2P 엔진 메시지가 허용 크기를 초과했습니다.");
             }

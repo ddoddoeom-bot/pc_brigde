@@ -305,6 +305,15 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
 
     private async Task HandleTrustedControlAsync(TrustedControlMessageEventArgs args)
     {
+        try
+        {
+            P2pProtocolLimits.ValidateControlMessage(args.Kind, args.PayloadJson);
+        }
+        catch (InvalidDataException)
+        {
+            return;
+        }
+
         switch (args.Kind)
         {
             case P2pTransferMessageKinds.Offer:
@@ -332,9 +341,16 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
         TrustedControlMessageEventArgs args,
         TransferOffer offer)
     {
+        try
+        {
+            P2pProtocolLimits.ValidateOffer(offer);
+        }
+        catch (InvalidDataException)
+        {
+            return;
+        }
+
         if (offer.SenderDeviceId != args.Peer.DeviceId ||
-            offer.Manifest.TotalBytes <= 0 ||
-            string.IsNullOrWhiteSpace(Path.GetFileName(offer.Manifest.PayloadName)) ||
             _incoming.ContainsKey(offer.TransferId) ||
             !HasMatchingRelation(args.Peer, offer))
         {
@@ -470,6 +486,15 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
 
     private async Task ReceiveCancelledAsync(TransferCancelled cancelled)
     {
+        try
+        {
+            P2pProtocolLimits.ValidateCancellationReason(cancelled.Reason);
+        }
+        catch (InvalidDataException)
+        {
+            return;
+        }
+
         if (_outgoing.TryGetValue(cancelled.TransferId, out var outgoing) && !outgoing.Terminal)
         {
             outgoing.MarkTerminal();

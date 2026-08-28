@@ -44,6 +44,37 @@ public sealed class TransferMathTests : IDisposable
         Assert.Contains("exFAT", error, StringComparison.OrdinalIgnoreCase);
     }
 
+    [Theory]
+    [InlineData("../stolen.txt")]
+    [InlineData("folder/file.txt")]
+    [InlineData("folder\\file.txt")]
+    [InlineData("CON")]
+    [InlineData("nul.txt")]
+    [InlineData("report.txt:secret")]
+    [InlineData("trailing. ")]
+    public void Received_filename_rejects_paths_reserved_names_and_ntfs_streams(string requestedName)
+    {
+        Assert.Throws<InvalidDataException>(() =>
+            TransferFilePolicy.ValidateReceivedFileName(requestedName));
+    }
+
+    [Fact]
+    public void Received_filename_rejects_names_over_240_characters()
+    {
+        var requestedName = new string('a', 237) + ".zip";
+
+        Assert.Throws<InvalidDataException>(() =>
+            TransferFilePolicy.ValidateReceivedFileName(requestedName));
+    }
+
+    [Fact]
+    public void Received_filename_preserves_a_valid_korean_payload_name()
+    {
+        Assert.Equal(
+            "수업자료 묶음.zip",
+            TransferFilePolicy.ValidateReceivedFileName("수업자료 묶음.zip"));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root))

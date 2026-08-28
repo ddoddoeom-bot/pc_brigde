@@ -104,6 +104,26 @@ public sealed class P2pTransferCoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task Incoming_offer_with_a_path_instead_of_a_filename_is_ignored()
+    {
+        var context = CreateContext();
+        var data = CreateData(1024);
+        var offer = Offer(Guid.NewGuid(), context.Peer, "../stolen.zip", data);
+        IncomingTransferRequestedEventArgs? requested = null;
+        context.Coordinator.IncomingTransferRequested += (_, args) => requested = args;
+
+        context.Session.Deliver(
+            "trusted-connection",
+            context.Peer,
+            P2pTransferMessageKinds.Offer,
+            offer);
+        await context.Coordinator.WaitForIdleAsync();
+
+        Assert.Null(requested);
+        Assert.Empty(await context.History.LoadAsync());
+    }
+
+    [Fact]
     public async Task Resume_starts_at_the_confirmed_partial_length()
     {
         var paths = PortablePaths.Create(_root);

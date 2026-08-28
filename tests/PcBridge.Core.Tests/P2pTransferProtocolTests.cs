@@ -6,6 +6,57 @@ namespace PcBridge.Core.Tests;
 public sealed class P2pTransferProtocolTests
 {
     [Fact]
+    public void Offer_rejects_a_manifest_with_more_than_100000_files()
+    {
+        var offer = Offer(131_072) with
+        {
+            Manifest = new TransferManifestDto(
+                "자료.zip",
+                131_072,
+                new string('A', 64),
+                Enumerable.Repeat(new TransferFileDto("자료.txt", 1), 100_001).ToArray())
+        };
+
+        Assert.Throws<InvalidDataException>(() => P2pProtocolLimits.ValidateOffer(offer));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("1234")]
+    [InlineData("GGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGGG")]
+    public void Offer_rejects_an_invalid_sha256(string sha256)
+    {
+        var offer = Offer(131_072) with
+        {
+            Manifest = Offer(131_072).Manifest with { Sha256 = sha256 }
+        };
+
+        Assert.Throws<InvalidDataException>(() => P2pProtocolLimits.ValidateOffer(offer));
+    }
+
+    [Fact]
+    public void Control_message_rejects_json_over_one_mibibyte()
+    {
+        var payload = new string('x', 1024 * 1024 + 1);
+
+        Assert.Throws<InvalidDataException>(() =>
+            P2pProtocolLimits.ValidateControlMessage("transfer-offer", payload));
+    }
+
+    [Fact]
+    public void Cancellation_reason_rejects_more_than_1024_characters()
+    {
+        Assert.Throws<InvalidDataException>(() =>
+            P2pProtocolLimits.ValidateCancellationReason(new string('x', 1025)));
+    }
+
+    [Fact]
+    public void Valid_offer_passes_protocol_limits()
+    {
+        P2pProtocolLimits.ValidateOffer(Offer(131_072));
+    }
+
+    [Fact]
     public void Chunk_before_receiver_acceptance_is_rejected()
     {
         var session = DirectTransferSession.CreateIncoming(Offer(131_072));
