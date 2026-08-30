@@ -145,7 +145,8 @@
                 <Border Background="{DynamicResource HeaderBrush}" MouseLeftButtonDown="Header_MouseLeftButtonDown">
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
-                            <Image Source="/PCBridge;component/Assets/PCBridge.ico" Width="34" Height="34" Stretch="Uniform" />
+                            <Image Source="/PCBridge;component/Assets/PCBridge.Icon.Preview.png" Width="34" Height="34"
+                                   Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" />
                             <TextBlock Text="PC Bridge" Foreground="White" FontSize="18" FontWeight="SemiBold"
                                        VerticalAlignment="Center" Margin="9,0,0,0" />
                         </StackPanel>
@@ -193,7 +194,8 @@
                 <Border Background="{DynamicResource HeaderBrush}" MouseLeftButtonDown="Header_MouseLeftButtonDown">
                     <Grid>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center" Margin="14,0">
-                            <Image Source="/PCBridge;component/Assets/PCBridge.ico" Width="34" Height="34" Stretch="Uniform" />
+                            <Image Source="/PCBridge;component/Assets/PCBridge.Icon.Preview.png" Width="34" Height="34"
+                                   Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" />
                             <TextBlock Text="PC Bridge" Foreground="White" FontSize="18" FontWeight="SemiBold"
                                        VerticalAlignment="Center" Margin="9,0,0,0" />
                         </StackPanel>
@@ -241,7 +243,8 @@
                     <Grid>
                         <Grid.ColumnDefinitions><ColumnDefinition Width="Auto" /><ColumnDefinition Width="26" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                         <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
-                            <Image Source="/PCBridge;component/Assets/PCBridge.ico" Width="44" Height="44" Stretch="Uniform" />
+                            <Image Source="/PCBridge;component/Assets/PCBridge.Icon.Preview.png" Width="44" Height="44"
+                                   Stretch="Uniform" RenderOptions.BitmapScalingMode="HighQuality" SnapsToDevicePixels="True" />
                             <TextBlock Text="PC Bridge" Foreground="White" FontSize="22" FontWeight="SemiBold"
                                        VerticalAlignment="Center" Margin="12,0,0,0" />
                         </StackPanel>

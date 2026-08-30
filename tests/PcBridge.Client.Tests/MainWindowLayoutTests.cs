@@ -1,4 +1,5 @@
 using System.Xml.Linq;
+using System.Windows.Media.Imaging;
 
 namespace PcBridge.Client.Tests;
 
@@ -41,21 +42,40 @@ public sealed class MainWindowLayoutTests
     }
 
     [Fact]
-    public void Header_logo_stays_prominent_in_compact_and_main_chrome()
+    public void Header_logo_uses_a_high_resolution_source_with_quality_downscaling()
     {
         var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
-        var logoSizes = document
+        var logoImages = document
             .Descendants()
             .Where(element =>
                 element.Name.LocalName == "Image" &&
-                element.Attribute("Source")?.Value.EndsWith("/Assets/PCBridge.ico", StringComparison.Ordinal) == true)
-            .Select(element => double.Parse(element.Attribute("Width")?.Value ?? "0"))
-            .OrderBy(width => width)
+                element.Attribute("Source")?.Value.Contains("/Assets/PCBridge", StringComparison.Ordinal) == true)
             .ToArray();
 
-        Assert.Equal(3, logoSizes.Length);
-        Assert.All(logoSizes.Take(2), width => Assert.True(width >= 34, $"Compact header logo was only {width}px."));
-        Assert.True(logoSizes[2] >= 44, $"Main header logo was only {logoSizes[2]}px.");
+        Assert.Equal(3, logoImages.Length);
+        foreach (var logo in logoImages)
+        {
+            var renderedWidth = double.Parse(logo.Attribute("Width")?.Value ?? "0");
+            var sourceName = Path.GetFileName(logo.Attribute("Source")?.Value)
+                ?? throw new InvalidDataException("Header logo source is missing.");
+            var sourcePath = Path.Combine(
+                Path.GetDirectoryName(FindSourceFile())!,
+                "Assets",
+                sourceName);
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri(sourcePath, UriKind.Absolute);
+            bitmap.EndInit();
+
+            Assert.True(
+                bitmap.PixelWidth >= renderedWidth * 4,
+                $"Header logo source was only {bitmap.PixelWidth}px for a {renderedWidth}px render.");
+            Assert.Equal(
+                "HighQuality",
+                logo.Attributes().SingleOrDefault(attribute =>
+                    attribute.Name.LocalName.EndsWith(".BitmapScalingMode", StringComparison.Ordinal))?.Value);
+        }
     }
 
     [Fact]

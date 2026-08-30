@@ -181,6 +181,24 @@
 - 포터블 ZIP SHA-256: `FD19DF2302A0F14BDBCEBE3109205366D96BFE89AF71773BADF21F0F1D74768E`
 - MSI SHA-256: `3AC2837644D216B37672148413B07443372811E858BD1BA76DD2D4421F052E1A`
 
+## 2026-08-30 v0.6 헤더 아이콘 선명도 검증 결과
+
+- [x] WPF `Image`가 다중 프레임 ICO의 첫 16×16 프레임을 선택한 뒤 34×34·44×44로 확대하던 원인을 실제 디코더로 재현했다.
+- [x] 회귀 테스트가 수정 전 `Header logo source was only 16px for a 34px render.`로 실패하는 것을 확인했다.
+- [x] 화면 헤더 로고만 256×256 PNG와 `HighQuality` 축소 렌더링으로 전환하고 창·트레이·EXE용 다중 프레임 ICO는 유지했다.
+- [x] WPF UI 하네스 실제 실행 화면에서 44px 헤더 로고의 모니터·노란 연결고리 윤곽이 뭉개지지 않는 것을 확인했다.
+- [x] 전체 Release 테스트 247/247 통과: Core 94, Client 146, Server 7.
+- [x] 포터블 ZIP 항목 6개·EXE 1개·사용자 데이터 및 외부 P2P 실행 자산 0개.
+- [x] 앱 ProductVersion `0.6.0`, FileVersion `0.6.0.0`; MSI 호환 ProductVersion `1.6.0`.
+- [ ] 현재 실행 중인 설치형 단일 인스턴스가 v0.6 포터블의 별도 창 실행을 기존 창으로 전달해, 게시 EXE 자체의 화면 캡처는 실시하지 않았다.
+- [ ] 신뢰 코드서명 인증서가 없어 v0.6 EXE/MSI도 `NotSigned`다.
+
+최종 v0.6 산출물:
+
+- 포터블 EXE SHA-256: `6EED43B00A9C6E966087CE1F79955743439D91320A8503F297FE097D8B325949`
+- 포터블 ZIP SHA-256: `833402952B951A38B51A3B0645CFBC9947D35ACBE1817859DD359CAA22D09BAA`
+- MSI SHA-256: `3B5D3AC89F34A5816A921189AD6807818D71401599C1D74D1518C687C5C2F3A9`
+
 ### 새 후보 게시물
 
 - 경로: `artifacts/.staging-final-20260825/PCBridge-Portable.zip`

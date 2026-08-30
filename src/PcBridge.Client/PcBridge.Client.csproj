@@ -29,6 +29,7 @@
 
   <ItemGroup>
     <Resource Include="Assets\PCBridge.ico" />
+    <Resource Include="Assets\PCBridge.Icon.Preview.png" />
   </ItemGroup>
 
   <PropertyGroup Condition="'$(PcBridgeDistribution)' == 'Installed'">
