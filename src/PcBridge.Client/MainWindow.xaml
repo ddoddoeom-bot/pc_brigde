@@ -297,12 +297,12 @@
                             </Grid>
                         </TabItem.Header>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                            <Grid Margin="28,24,28,22" MinHeight="650">
+                            <Grid Margin="28,24,28,22" MinHeight="650" Grid.IsSharedSizeScope="True">
                                 <Grid.RowDefinitions><RowDefinition Height="*" /><RowDefinition Height="18" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="0.95*" /><ColumnDefinition Width="28" /><ColumnDefinition Width="1.05*" /></Grid.ColumnDefinitions>
 
                                 <Grid Grid.Column="0">
-                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="10" /><RowDefinition /></Grid.RowDefinitions>
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto" SharedSizeGroup="SendHeaderRow" /><RowDefinition Height="10" /><RowDefinition /></Grid.RowDefinitions>
                                     <Grid>
                                         <Grid.ColumnDefinitions>
                                             <ColumnDefinition Width="Auto" />
@@ -392,10 +392,10 @@
                                 </Grid>
 
                                 <Grid Grid.Column="2">
-                                    <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="10" /><RowDefinition /></Grid.RowDefinitions>
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFontFamily}" Foreground="{StaticResource InkBrush}" FontSize="23" Margin="0,0,10,0" />
-                                        <TextBlock Text="파일 또는 폴더 보내기" Style="{StaticResource SectionHeading}" />
+                                    <Grid.RowDefinitions><RowDefinition Height="Auto" SharedSizeGroup="SendHeaderRow" /><RowDefinition Height="10" /><RowDefinition /></Grid.RowDefinitions>
+                                    <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                        <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFontFamily}" Foreground="{StaticResource InkBrush}" FontSize="23" Margin="0,0,10,0" VerticalAlignment="Center" />
+                                        <TextBlock Text="파일 또는 폴더 보내기" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
                                     </StackPanel>
                                     <Border Grid.Row="2" Background="#FBFDFF" BorderThickness="0"
                                             CornerRadius="12" AllowDrop="True" DragOver="SendDrop_DragOver" Drop="SendDrop_Drop"

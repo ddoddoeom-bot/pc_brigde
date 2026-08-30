@@ -176,6 +176,31 @@ public sealed class MainWindowLayoutTests
     }
 
     [Fact]
+    public void Quick_send_columns_share_one_header_height_so_both_panel_strokes_align()
+    {
+        var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
+        var leftHeading = document.Descendants().Single(element =>
+            element.Name.LocalName == "TextBlock" && element.Attribute("Text")?.Value == "받을 PC 선택");
+        var rightHeading = document.Descendants().Single(element =>
+            element.Name.LocalName == "TextBlock" && element.Attribute("Text")?.Value == "파일 또는 폴더 보내기");
+        var leftColumn = FindAncestorGridWithRows(leftHeading);
+        var rightColumn = FindAncestorGridWithRows(rightHeading);
+        var leftHeaderRow = leftColumn.Elements().Single(element => element.Name.LocalName == "Grid.RowDefinitions")
+            .Elements().First();
+        var rightHeaderRow = rightColumn.Elements().Single(element => element.Name.LocalName == "Grid.RowDefinitions")
+            .Elements().First();
+        var sharedGroup = leftHeaderRow.Attribute("SharedSizeGroup")?.Value;
+
+        Assert.False(string.IsNullOrWhiteSpace(sharedGroup));
+        Assert.Equal(sharedGroup, rightHeaderRow.Attribute("SharedSizeGroup")?.Value);
+        Assert.Contains(leftColumn.Ancestors(), element =>
+            element.Name.LocalName == "Grid" &&
+            element.Attribute("Grid.IsSharedSizeScope")?.Value == "True");
+        Assert.Equal("Center", rightHeading.Parent?.Attribute("VerticalAlignment")?.Value);
+        Assert.Equal("Center", rightHeading.Attribute("VerticalAlignment")?.Value);
+    }
+
+    [Fact]
     public void Sidebar_selection_uses_a_real_four_sided_border_inside_the_tab_bounds()
     {
         var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
@@ -278,6 +303,11 @@ public sealed class MainWindowLayoutTests
     private static XElement FindStyle(XDocument document, XNamespace xaml, string key) =>
         document.Descendants().Single(element =>
             element.Name.LocalName == "Style" && element.Attribute(xaml + "Key")?.Value == key);
+
+    private static XElement FindAncestorGridWithRows(XElement element) =>
+        element.Ancestors().First(ancestor =>
+            ancestor.Name.LocalName == "Grid" &&
+            ancestor.Elements().Any(child => child.Name.LocalName == "Grid.RowDefinitions"));
 
     private static XElement FindTrigger(XElement style, string property) =>
         style.Descendants().Single(element =>

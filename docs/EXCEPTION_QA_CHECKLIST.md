@@ -199,6 +199,24 @@
 - 포터블 ZIP SHA-256: `833402952B951A38B51A3B0645CFBC9947D35ACBE1817859DD359CAA22D09BAA`
 - MSI SHA-256: `3B5D3AC89F34A5816A921189AD6807818D71401599C1D74D1518C687C5C2F3A9`
 
+## 2026-08-30 v0.7 보내기 화면 그리드 정렬 검증 결과
+
+- [x] 좌우 제목 행의 독립적인 `Auto` 높이 계산 때문에 오른쪽 점선 패널 상단이 왼쪽보다 약 11px 높게 배치되는 원인을 확정했다.
+- [x] 회귀 테스트가 수정 전 공유 행 부재로 실패하고 수정 후 통과하는 것을 확인했다.
+- [x] 좌우 제목 행을 `SendHeaderRow`로 공유하고 오른쪽 제목을 세로 중앙 정렬했다.
+- [x] 1045×849 WPF UI 하네스에서 두 제목 기준선과 실선·점선 패널의 상단 `y=147`, 하단 `y=678` 일치를 확인했다.
+- [x] 전체 Release 테스트 248/248 통과: Core 94, Client 147, Server 7.
+- [x] 포터블 ZIP 항목 6개·EXE 1개·사용자 데이터 및 외부 P2P 실행 자산 0개.
+- [x] ZIP 내부 EXE와 포터블 폴더 EXE의 SHA-256이 일치한다.
+- [x] 앱 ProductVersion `0.7.0`, FileVersion `0.7.0.0`; MSI 호환 ProductVersion `1.7.0`.
+- [ ] 신뢰 코드서명 인증서가 없어 v0.7 EXE/MSI도 `NotSigned`다.
+
+최종 v0.7 산출물:
+
+- 포터블 EXE SHA-256: `9A024AA047C6AD449A61D856FD7A3409EEB8C8B369BF3FC3363F6B7A3202BB5A`
+- 포터블 ZIP SHA-256: `7F4041F5F2412CE5461088CA89BF0CBA995A9B19B846D432E65CC87B170F2588`
+- MSI SHA-256: `BB1C2452329C875F0C5C0C298ECDFF8E236E636999DA94C268CA3CA75ADF1C83`
+
 ### 새 후보 게시물
 
 - 경로: `artifacts/.staging-final-20260825/PCBridge-Portable.zip`
