@@ -6,7 +6,7 @@ namespace PcBridge.Client.Tests;
 public sealed class MainWindowLayoutTests
 {
     [Fact]
-    public void Main_window_uses_responsive_content_and_connection_space_language()
+    public void Main_window_uses_responsive_content_and_keeps_connection_roles_in_a_collapsed_detail()
     {
         var source = File.ReadAllText(FindSourceFile());
         var document = XDocument.Parse(source);
@@ -15,10 +15,31 @@ public sealed class MainWindowLayoutTests
             attribute.Value is "390" or "930");
         Assert.DoesNotContain("USB 잠금", source, StringComparison.Ordinal);
         Assert.Contains("이 PC 등록", source, StringComparison.Ordinal);
-        Assert.Contains("내 연결 공간", source, StringComparison.Ordinal);
-        Assert.Contains("참여 중인 연결 공간", source, StringComparison.Ordinal);
-        Assert.Contains("게스트 초대 코드 만들기", source, StringComparison.Ordinal);
-        Assert.Contains("연결 공간 참여", source, StringComparison.Ordinal);
+        var connectionDetails = document.Descendants().Single(element =>
+            element.Name.LocalName == "Expander" &&
+            element.Attribute("AutomationProperties.AutomationId")?.Value == "AdvancedConnectionManagement");
+        Assert.Equal("False", connectionDetails.Attribute("IsExpanded")?.Value);
+        Assert.Contains("ConnectPc", connectionDetails.Attribute("Header")?.Value, StringComparison.Ordinal);
+        Assert.Contains("내 연결 공간", connectionDetails.ToString(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Settings_has_keyboard_reachable_Korean_and_English_language_choices()
+    {
+        var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
+        var picker = document.Descendants().Single(element =>
+            element.Attribute("AutomationProperties.AutomationId")?.Value == "LanguagePicker");
+        var choices = picker.Descendants().Where(element => element.Name.LocalName == "RadioButton").ToArray();
+
+        Assert.Equal(2, choices.Length);
+        Assert.All(choices, choice => Assert.True(
+            double.Parse(choice.Attribute("MinHeight")?.Value ?? "0") >= 40));
+        Assert.Contains(choices, choice =>
+            choice.Attribute("CommandParameter")?.Value == "ko-KR" &&
+            choice.Attribute("Command")?.Value?.Contains("SelectLanguageCommand", StringComparison.Ordinal) == true);
+        Assert.Contains(choices, choice =>
+            choice.Attribute("CommandParameter")?.Value == "en-US" &&
+            choice.Attribute("Command")?.Value?.Contains("SelectLanguageCommand", StringComparison.Ordinal) == true);
     }
 
     [Fact]

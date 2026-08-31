@@ -179,6 +179,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         ThemePalette.All.Select(palette => new ThemeOptionViewModel(palette)).ToArray();
     public string VersionDisplayText => AppVersionInfo.DisplayText;
     public string CultureName => _localization.CultureName;
+    public bool IsKorean => string.Equals(
+        CultureName,
+        PortableProfileMigrator.KoreanCultureName,
+        StringComparison.Ordinal);
+    public bool IsEnglish => string.Equals(
+        CultureName,
+        PortableProfileMigrator.EnglishCultureName,
+        StringComparison.Ordinal);
 
     public AsyncCommand RefreshCommand { get; }
     public AsyncCommand CreateOwnedSpaceCommand { get; }
@@ -975,6 +983,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         _profile = _profile with { CultureName = normalized };
         await PersistProfileAsync();
         OnPropertyChanged(nameof(CultureName));
+        OnPropertyChanged(nameof(IsKorean));
+        OnPropertyChanged(nameof(IsEnglish));
         OnPropertyChanged(nameof(VersionDisplayText));
         StatusMessage = normalized == PortableProfileMigrator.KoreanCultureName
             ? "언어를 한국어로 변경했습니다."
@@ -985,6 +995,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     {
         _localization.SetCulture(cultureName);
         OnPropertyChanged(nameof(CultureName));
+        OnPropertyChanged(nameof(IsKorean));
+        OnPropertyChanged(nameof(IsEnglish));
         OnPropertyChanged(nameof(VersionDisplayText));
     }
 
