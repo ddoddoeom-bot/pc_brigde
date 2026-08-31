@@ -29,6 +29,8 @@
 - v1.0 실행 계획: `docs/superpowers/plans/2026-08-31-pc-bridge-v1-store-release.md`
 - v1.0 출시 증거: `docs/release/V1_RELEASE_EVIDENCE.md`
 - 버전 관리와 출시 절차: `docs/release/VERSIONING_AND_RELEASE_PROCESS.md`
+- 출시 차단요소 레지스터: `docs/release/RELEASE_BLOCKER_REGISTER.md`
+- 실제 두 PC QA 실행표: `docs/release/PHYSICAL_QA_RUNBOOK.md`
 
 ## 상업 출시 방향 — 현재 저장소에서 진행
 

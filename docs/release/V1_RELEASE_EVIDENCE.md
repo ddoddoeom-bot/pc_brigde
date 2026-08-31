@@ -31,7 +31,7 @@
 | MSI | PASS | `artifacts/PCBridge-Setup.msi` | 사용자별 설치형 |
 | 개발 MSIX | PASS | `artifacts/PCBridge.msix` | 개발 identity, Store 제출용 identity와 구분 |
 | 직전 후보 WACK | PASS-STALE | `artifacts/v1-evidence/wack/report.xml` | 19:08 PASS; 최종 MSIX는 19:28 생성 |
-| 최종 MSIX WACK | BLOCKED-LOCAL-ELEVATION | 관리자 권한 WACK 재실행 필요 | 두 시도 모두 권한 상승 단계에서 취소, 검사 본체 미시작 |
+| 최종 MSIX WACK | BLOCKED-LOCAL-ELEVATION | 관리자 권한 WACK 재실행 필요 | 세 시도 모두 검사 본체·새 보고서 생성 전 권한 상승에서 중단 |
 | 선택 blocked-executable | OPTIONAL-FAIL | 직전 WACK report | 폴더 열기·이메일의 WPF `ShellExecute`; 전체 PASS에 영향 없음 |
 | 비밀정보 검사 | PASS | 추적 파일 대상 패턴 검사 | 일치 0건 |
 | NuGet 취약점 | PASS | `dotnet list ... --vulnerable` | 알려진 취약 패키지 0건 |
