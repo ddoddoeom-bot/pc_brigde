@@ -26,4 +26,5 @@ public sealed record PortableProfile(
     string? BoundHostKey = null,
     ConnectionSpaceProfile? OwnedSpace = null,
     IReadOnlyDictionary<Guid, ConnectionSpaceProfile>? JoinedSpaces = null,
-    string ThemeKey = "toss-blue");
+    string ThemeKey = "toss-blue",
+    string? CultureName = null);

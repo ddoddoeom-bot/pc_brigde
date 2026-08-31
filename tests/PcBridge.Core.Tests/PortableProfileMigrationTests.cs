@@ -6,6 +6,36 @@ namespace PcBridge.Core.Tests;
 public sealed class PortableProfileMigrationTests
 {
     [Fact]
+    public void Legacy_profile_without_a_culture_uses_the_supported_operating_system_language()
+    {
+        var legacy = new PortableProfile(
+            Guid.NewGuid(), "secret", "기존 PC", string.Empty, false, true);
+
+        var result = PortableProfileMigrator.EnsureCurrent(legacy, "ko-KR");
+
+        Assert.True(result.Changed);
+        Assert.Equal("ko-KR", result.Profile.CultureName);
+    }
+
+    [Theory]
+    [InlineData("ko-KR", "ko-KR")]
+    [InlineData("en-US", "en-US")]
+    [InlineData("fr-FR", "en-US")]
+    [InlineData("", "en-US")]
+    public void Profile_culture_is_restricted_to_the_two_supported_languages(
+        string requested,
+        string expected)
+    {
+        var profile = new PortableProfile(
+            Guid.NewGuid(), "secret", "언어 PC", string.Empty, false, true,
+            CultureName: requested);
+
+        var result = PortableProfileMigrator.EnsureCurrent(profile, "en-US");
+
+        Assert.Equal(expected, result.Profile.CultureName);
+    }
+
+    [Fact]
     public void Legacy_profile_json_without_a_theme_uses_toss_blue()
     {
         var profile = JsonSerializer.Deserialize<PortableProfile>("""

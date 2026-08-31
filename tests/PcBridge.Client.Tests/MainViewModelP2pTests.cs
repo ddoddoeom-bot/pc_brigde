@@ -1,6 +1,7 @@
 using PcBridge.Client.P2p;
 using PcBridge.Client.Services;
 using PcBridge.Client.ViewModels;
+using PcBridge.Client.Localization;
 using PcBridge.Core.Contracts;
 using PcBridge.Core.P2p;
 using PcBridge.Core.Portable;
@@ -11,6 +12,29 @@ namespace PcBridge.Client.Tests;
 
 public sealed class MainViewModelP2pTests : IDisposable
 {
+    [Fact]
+    public async Task Selected_language_is_persisted_and_restored_with_the_profile()
+    {
+        var hostKey = "0123456789abcdef01234567";
+        var paths = PortablePaths.CreateForHost(_root, hostKey);
+        var firstLocalization = new LocalizationService("ko-KR");
+        using (var viewModel = new MainViewModel(paths, hostKey, firstLocalization))
+        {
+            await viewModel.CreateProfileAsync("언어 PC", "12345678", "12345678");
+
+            await viewModel.SetCultureAsync("en-US");
+
+            Assert.Equal("en-US", viewModel.CultureName);
+        }
+
+        var restoredLocalization = new LocalizationService("ko-KR");
+        using var restored = new MainViewModel(paths, hostKey, restoredLocalization);
+        await restored.UnlockAsync("12345678");
+
+        Assert.Equal("en-US", restored.CultureName);
+        Assert.Equal("en-US", restoredLocalization.CultureName);
+    }
+
     private readonly string _root = Path.Combine(
         Path.GetTempPath(), "pcbridge-viewmodel-tests", Guid.NewGuid().ToString("N"));
 

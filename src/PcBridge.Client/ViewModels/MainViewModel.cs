@@ -2,6 +2,7 @@ using PcBridge.Client.P2p;
 using PcBridge.Client.Services;
 using PcBridge.Client.Appearance;
 using PcBridge.Client.Distribution;
+using PcBridge.Client.Localization;
 using PcBridge.Core.P2p;
 using PcBridge.Core.Portable;
 using PcBridge.Core.Security;
@@ -21,6 +22,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     private readonly LocalHistoryRepository _historyRepository;
     private readonly PayloadPreparer _payloadPreparer;
     private readonly IVaultPepperProvider _vaultPepperProvider;
+    private readonly ILocalizationService _localization;
     private readonly HashSet<DeviceSelectionViewModel> _trackedDevices = [];
     private readonly SemaphoreSlim _p2pLifecycleGate = new(1, 1);
     private readonly object _disposeSync = new();
@@ -55,33 +57,44 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     private Task? _disposeTask;
     private bool _disposed;
 
-    public MainViewModel() : this(CreateRuntimeContext(), null)
+    public MainViewModel() : this(CreateRuntimeContext(), null, LocalizationService.Current)
     {
     }
 
-    public MainViewModel(NotificationService notifications) : this(CreateRuntimeContext(), notifications)
+    public MainViewModel(NotificationService notifications) : this(CreateRuntimeContext(), notifications, LocalizationService.Current)
     {
     }
 
     private MainViewModel(
         (PortablePaths Paths, string HostKey) context,
-        NotificationService? notifications)
-        : this(context.Paths, context.HostKey, notifications)
+        NotificationService? notifications,
+        ILocalizationService localization)
+        : this(context.Paths, context.HostKey, notifications, localization)
     {
     }
 
-    public MainViewModel(PortablePaths paths, string hostKey) : this(paths, hostKey, null)
+    public MainViewModel(PortablePaths paths, string hostKey) : this(paths, hostKey, null, LocalizationService.Current)
+    {
+    }
+
+    public MainViewModel(
+        PortablePaths paths,
+        string hostKey,
+        ILocalizationService localization)
+        : this(paths, hostKey, null, localization)
     {
     }
 
     private MainViewModel(
         PortablePaths paths,
         string hostKey,
-        NotificationService? notifications)
+        NotificationService? notifications,
+        ILocalizationService localization)
     {
         _paths = paths ?? throw new ArgumentNullException(nameof(paths));
         _hostKey = HostKey.Validate(hostKey);
         _notifications = notifications;
+        _localization = localization ?? throw new ArgumentNullException(nameof(localization));
         if (!string.Equals(_paths.HostKey, _hostKey, StringComparison.Ordinal))
             throw new ArgumentException("현재 PC의 호스트 경로가 일치하지 않습니다.", nameof(paths));
         _historyRepository = new LocalHistoryRepository(_paths.HistoryFile);
@@ -131,6 +144,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             option => SelectThemeAsync(option as ThemeOptionViewModel),
             ReportCommandError,
             option => IsUnlocked && option is ThemeOptionViewModel);
+        SelectLanguageCommand = new AsyncCommand(
+            culture => SetCultureAsync(culture as string),
+            ReportCommandError,
+            culture => IsUnlocked && culture is string);
         LockCommand = new AsyncCommand(_ => LockAsync(), ReportCommandError, _ => IsUnlocked);
         OpenDownloadFolderCommand = new AsyncCommand(_ =>
         {
@@ -161,6 +178,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     public IReadOnlyList<ThemeOptionViewModel> ThemeOptions { get; } =
         ThemePalette.All.Select(palette => new ThemeOptionViewModel(palette)).ToArray();
     public string VersionDisplayText => AppVersionInfo.DisplayText;
+    public string CultureName => _localization.CultureName;
 
     public AsyncCommand RefreshCommand { get; }
     public AsyncCommand CreateOwnedSpaceCommand { get; }
@@ -173,6 +191,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     public AsyncCommand CancelTransferCommand { get; }
     public AsyncCommand SaveSettingsCommand { get; }
     public AsyncCommand SelectThemeCommand { get; }
+    public AsyncCommand SelectLanguageCommand { get; }
     public AsyncCommand LockCommand { get; }
     public AsyncCommand OpenDownloadFolderCommand { get; }
     public AsyncCommand SelectAllDestinationsCommand { get; }
@@ -370,7 +389,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
                 false,
                 true,
                 new Dictionary<Guid, string>(),
-                BoundHostKey: _hostKey);
+                BoundHostKey: _hostKey,
+                CultureName: _localization.CultureName);
             var profile = PortableProfileMigrator.EnsureCurrent(baseProfile).Profile;
             await PortableVault.CreateProtectedAsync(
                 _paths.VaultFile,
@@ -382,6 +402,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             _pin = pin;
             _profilePersistence = CreateProfilePersistenceQueue(pin);
             _profile = profile;
+            ApplyCulture(profile.CultureName);
             ApplyTheme(profile.ThemeKey);
             IsUnlocked = true;
             RaiseProfileProperties();
@@ -440,7 +461,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             }
             var hostBindingAdded = unlocked.BoundHostKey is null;
             if (hostBindingAdded) unlocked = unlocked with { BoundHostKey = _hostKey };
-            var migration = PortableProfileMigrator.EnsureCurrent(unlocked);
+            var migration = PortableProfileMigrator.EnsureCurrent(unlocked, _localization.CultureName);
             if (migration.Changed || hostBindingAdded)
             {
                 var backup = _paths.VaultFile + ".pre-p2p.bak";
@@ -457,6 +478,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             _pin = pin;
             _profilePersistence = CreateProfilePersistenceQueue(pin);
             _profile = migration.Profile;
+            ApplyCulture(migration.Profile.CultureName);
             ApplyTheme(migration.Profile.ThemeKey);
             ReceiveOnly = migration.Profile.ReceiveOnly;
             SoundsEnabled = migration.Profile.SoundsEnabled;
@@ -945,6 +967,27 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         }
     }
 
+    public async Task SetCultureAsync(string? cultureName)
+    {
+        if (_profile is null) return;
+        var normalized = LocalizationService.NormalizeCultureName(cultureName);
+        _localization.SetCulture(normalized);
+        _profile = _profile with { CultureName = normalized };
+        await PersistProfileAsync();
+        OnPropertyChanged(nameof(CultureName));
+        OnPropertyChanged(nameof(VersionDisplayText));
+        StatusMessage = normalized == PortableProfileMigrator.KoreanCultureName
+            ? "언어를 한국어로 변경했습니다."
+            : "Language changed to English.";
+    }
+
+    private void ApplyCulture(string? cultureName)
+    {
+        _localization.SetCulture(cultureName);
+        OnPropertyChanged(nameof(CultureName));
+        OnPropertyChanged(nameof(VersionDisplayText));
+    }
+
     private void ApplyTheme(string? key)
     {
         var palette = ThemePalette.Get(key);
@@ -1221,6 +1264,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         JoinPairingCommand.RaiseCanExecuteChanged();
         SaveSettingsCommand.RaiseCanExecuteChanged();
         SelectThemeCommand.RaiseCanExecuteChanged();
+        SelectLanguageCommand.RaiseCanExecuteChanged();
         LockCommand.RaiseCanExecuteChanged();
         OnPropertyChanged(nameof(CanSendFiles));
         OnPropertyChanged(nameof(CanCreateOwnedSpace));

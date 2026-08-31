@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<root>
+  <resheader name="resmimetype"><value>text/microsoft-resx</value></resheader>
+  <resheader name="version"><value>2.0</value></resheader>
+  <resheader name="reader"><value>System.Resources.ResXResourceReader, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <resheader name="writer"><value>System.Resources.ResXResourceWriter, System.Windows.Forms, Version=4.0.0.0, Culture=neutral, PublicKeyToken=b77a5c561934e089</value></resheader>
+  <data name="ConnectedPcs" xml:space="preserve"><value>Connected PCs</value></data>
+  <data name="ConnectPc" xml:space="preserve"><value>Connect a PC</value></data>
+  <data name="DisconnectPc" xml:space="preserve"><value>Disconnect PC</value></data>
+  <data name="AdvancedConnectionManagement" xml:space="preserve"><value>Advanced connection management</value></data>
+  <data name="Language" xml:space="preserve"><value>Language</value></data>
+  <data name="Korean" xml:space="preserve"><value>한국어</value></data>
+  <data name="English" xml:space="preserve"><value>English</value></data>
+  <data name="VersionFormat" xml:space="preserve"><value>Version {0}</value></data>
+  <data name="VersionUnavailable" xml:space="preserve"><value>Version unavailable</value></data>
+</root>
