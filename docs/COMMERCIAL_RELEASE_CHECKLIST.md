@@ -4,6 +4,15 @@
 
 이 목록은 “기능이 실행된다”가 아니라 “개인 사용자에게 돈을 받고 배포해도 된다”는 기준이다. P0 항목이 하나라도 남으면 정식 판매본으로 표시하지 않는다.
 
+상태 담당 구분:
+
+- `LOCAL`: 코드·문서·자동화로 현재 작업공간에서 완료 가능
+- `PHYSICAL`: 실제 두 PC, 다른 회선 또는 깨끗한 Windows 장치 필요
+- `PARTNER`: Microsoft Partner Center 계정·예약·제출 필요
+- `SIGNING`: 외부 신뢰 코드서명 인증서 필요
+
+구체적인 실행 결과와 차단 사유는 `docs/release/V1_RELEASE_EVIDENCE.md`에 기록한다.
+
 ## P0 — Windows 판매 차단 조건
 
 ### 제품 안정성

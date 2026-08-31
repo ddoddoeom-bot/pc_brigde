@@ -151,4 +151,6 @@
 - 신규 페어링, 자동 재연결, 위조 신호, 재전송 공격과 양방향 대용량 전송 테스트가 통과한다.
 - 개인정보 처리방침과 실제 네트워크·로그 동작이 일치한다.
 - `docs/COMMERCIAL_RELEASE_CHECKLIST.md`의 P0 보안 항목이 모두 완료된다.
+- Partner Center 패키지 identity가 빌드 시 주입되며 placeholder identity로 제출용 MSIX를 만들 수 없다.
+- WACK 결과, 산출물 서명·SHA-256, 의존성·OSS 고지와 비밀정보 스캔 결과를 `docs/release/V1_RELEASE_EVIDENCE.md`에 보관한다.
 

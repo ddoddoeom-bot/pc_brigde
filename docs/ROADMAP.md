@@ -4,9 +4,9 @@
 
 ## 현재 상태
 
-**v0.9 온라인 복구 상태 정리 완료 — 실제 학원 PC·노트북 교체 검증 대기**
+**v1.0.0 Microsoft Store 출시 후보 구현 진행 중 — v0.9 P2P 기준선 보존**
 
-시안 1의 카드 전체 다중 선택, 전체 선택·전체 해제, 명시적 선택 요약과 P2P 전용 규칙을 유지한다. v0.8에서는 WebRTC DTLS 지문과 양쪽 연결 난수, 저장된 ECDSA 장치 키를 결합해 신호 서버 MITM과 과거 인증 proof 재전송을 차단했다. v0.9에서는 상대 PC가 뒤늦게 온라인이 되었는데도 이전 PeerJS 실패 문구가 하단에 남는 상태 소유권 문제를 수정하고 영문 오류를 사용자용 한글 안내로 바꿨다. 기존 Vault·PIN·신뢰 PC·연결 공간·기록은 바꾸지 않는다. 현재 앱 버전은 0.9.0, MSI 설치 순서용 호환 버전은 1.9.0이다. 신뢰 코드서명 인증서 적용과 두 물리 PC의 128MiB 이상 장시간 전송·네트워크 단절은 최종 배포 게이트로 남긴다.
+시안 1의 카드 전체 다중 선택, 전체 선택·전체 해제, 명시적 선택 요약과 P2P 전용 규칙을 유지한다. v0.8의 채널 결합 인증과 v0.9의 온라인 복구 상태 정리를 1.0의 호환 기준선으로 삼는다. 기존 Vault·PIN·신뢰 PC·연결 공간·기록과 전송 프로토콜은 바꾸지 않는다. 1.0은 명시적 버전 관리, 한국어·영어 UI, 일반 사용자의 연결 용어 단순화, Microsoft Store MSIX, 법무·지원·목록 자료와 출시 증거를 추가한다. 신뢰 코드서명, WACK, 두 물리 PC의 장시간 전송·네트워크 단절과 Partner Center 인증은 통과 전까지 출시 차단으로 유지한다.
 
 상세 실행 문서:
 
@@ -25,19 +25,55 @@
 - 상업 출시 체크리스트: `docs/COMMERCIAL_RELEASE_CHECKLIST.md`
 - 상업 보안 기준: `docs/COMMERCIAL_SECURITY_BASELINE.md`
 - Microsoft Store → Mac App Store 프로그램: `docs/superpowers/plans/2026-08-31-pc-bridge-commercial-release-program.md`
+- v1.0 Store 명세: `docs/superpowers/specs/2026-08-31-pc-bridge-v1-store-release-design.md`
+- v1.0 실행 계획: `docs/superpowers/plans/2026-08-31-pc-bridge-v1-store-release.md`
+- v1.0 출시 증거: `docs/release/V1_RELEASE_EVIDENCE.md`
 
-## 상업 출시 방향 — 다음 저장소·세션에서 진행
+## 상업 출시 방향 — 현재 저장소에서 진행
 
-- [ ] 사용자가 새 상업용 저장소를 만든 뒤 현재 Git 이력과 기준 커밋 `d8be073`을 가져온다.
-- [ ] 현재 저장소는 Windows 기능 기준선으로 보존하고 두 저장소에서 같은 기능을 동시에 수정하지 않는다.
-- [ ] Windows 판매 준비와 신뢰 코드서명·물리 PC P0 QA를 먼저 완료한다.
+- [x] 현재 저장소의 `codex/v1-store-release` 격리 브랜치에서 1.0 작업을 시작한다.
+- [x] 변경 전 Core 101 + Client 158 + Server 7 = 266개 기준 테스트를 통과한다.
+- [ ] Windows 판매 준비와 신뢰 코드서명·물리 PC P0 QA를 완료한다.
 - [ ] Microsoft Store용 MSIX를 첫 상업 판매 채널로 출시한다.
 - [ ] Windows 출시 안정화 뒤 Mac↔Windows 공용 프로토콜 클라이언트를 개발한다.
 - [ ] 공증 DMG 공개 베타 후 Mac App Store Sandbox 빌드를 검토한다.
 - [ ] 자체 홈페이지·통합 결제·라이선스는 Store 운영과 Mac 베타 이후 별도 프로젝트로 보류한다.
 - [ ] Steam과 휴대폰 앱은 현재 상업 출시 범위에 포함하지 않는다.
 
-이 절은 방향 기록만 수행한다. 새 저장소 생성, Store 계정 등록, 결제와 Mac 구현은 다음 세션에서 사용자의 명시적 시작 지시 후 진행한다.
+1.0 로컬 구현은 현재 저장소에서 진행한다. Partner Center 계정·제품명 예약·제출, 신뢰 코드서명 인증서와 물리 PC 검증은 외부 준비가 필요한 출시 게이트다. Mac, 자체 결제와 홈페이지 판매 구현은 Windows 1.0 안정화 전에는 시작하지 않는다.
+
+## 8단계 — v1.0.0 Microsoft Store 출시 후보
+
+### 로컬 구현
+
+- [ ] 제품 버전을 명시적 `1.0.0` 단일 원본으로 전환
+- [ ] 한국어·영어 런타임 전환과 기존 프로필 호환 저장
+- [ ] 일반 UI의 호스트·게스트·연결 공간 용어를 `연결된 PC` 중심으로 단순화
+- [ ] Portable·MSI·MSIX가 같은 제품 버전으로 재현 가능하게 빌드
+- [ ] MSIX full-trust 패키지와 Store 제출용 식별자 검증
+- [ ] 개인정보처리방침·이용약관·OSS·지원·Store 목록 원고 작성
+- [ ] 실제 UI 스크린샷과 Store asset 규격 검증
+- [ ] WACK, 전체 자동 테스트, UI 렌더, 보안·비밀정보·해시 검증
+
+### 물리 PC 출시 게이트
+
+- [ ] Windows 10/11 깨끗한 환경의 설치·업데이트·삭제
+- [ ] 기존 v0.9 Vault·PIN·신뢰·기록 보존
+- [ ] 서로 다른 인터넷의 두 PC에서 재시작 자동 온라인과 양방향 전송
+- [ ] 128MiB·1GiB·4GiB 이상, 다중 ZIP, 취소·거절·네트워크 단절
+
+### Partner Center 출시 게이트
+
+- [ ] 개발자 계정과 게시자 유형 확정
+- [ ] 제품명·패키지 identity 예약 및 빌드 주입
+- [ ] 개인정보·지원 공개 URL 게시
+- [ ] Store 제출, 인증 통과, 가격·시장·출시일 확정
+
+### 확정된 후속 버전
+
+- **v1.1:** Windows Share Target
+- **v1.2:** 수동 수락형 텍스트·클립보드 전송
+- **v1.3:** 설치형 Windows 11 Explorer `IExplorerCommand`
 
 ## 단계별 로드맵
 
