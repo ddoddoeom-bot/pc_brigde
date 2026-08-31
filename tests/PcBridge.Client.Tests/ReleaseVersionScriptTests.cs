@@ -10,30 +10,79 @@ public sealed class ReleaseVersionScriptTests : IDisposable
         $"pcbridge-release-version-{Guid.NewGuid():N}");
 
     [Fact]
-    public async Task Increment_script_advances_only_the_minor_release_by_one_each_time()
+    public async Task Set_script_moves_0_9_directly_to_the_explicit_1_0_release()
     {
         Directory.CreateDirectory(_root);
         var versionProps = Path.Combine(_root, "Directory.Build.props");
-        await File.WriteAllTextAsync(versionProps, Props("0.3.0"));
-        var script = Path.Combine(FindWorkspaceRoot(), "scripts", "increment-release-version.ps1");
+        await File.WriteAllTextAsync(versionProps, Props("0.9.0"));
+        var script = Path.Combine(FindWorkspaceRoot(), "scripts", "set-release-version.ps1");
 
-        await RunPowerShellAsync(script, "-VersionProps", versionProps);
-        AssertVersion(versionProps, "0.4.0");
+        await RunPowerShellAsync(script, "-VersionProps", versionProps, "-Version", "1.0.0");
 
-        await RunPowerShellAsync(script, "-VersionProps", versionProps);
-        AssertVersion(versionProps, "0.5.0");
+        AssertVersion(versionProps, "1.0.0");
     }
 
     [Fact]
-    public async Task Combined_release_increments_once_before_both_distribution_builds()
+    public async Task Set_script_rejects_non_three_part_or_prerelease_versions_without_mutating_props()
     {
         Directory.CreateDirectory(_root);
         var versionProps = Path.Combine(_root, "Directory.Build.props");
-        await File.WriteAllTextAsync(versionProps, Props("0.3.0"));
+        await File.WriteAllTextAsync(versionProps, Props("0.9.0"));
+        var script = Path.Combine(FindWorkspaceRoot(), "scripts", "set-release-version.ps1");
+
+        foreach (var invalid in new[] { "1.0", "1.0.0-beta", "v1.0.0", "1.0.0.0" })
+        {
+            var result = await RunPowerShellResultAsync(
+                script,
+                "-VersionProps", versionProps,
+                "-Version", invalid);
+
+            Assert.NotEqual(0, result.ExitCode);
+            AssertVersion(versionProps, "0.9.0");
+        }
+    }
+
+    [Fact]
+    public async Task Combined_release_uses_one_explicit_version_for_all_three_distributions()
+    {
+        Directory.CreateDirectory(_root);
+        var versionProps = Path.Combine(_root, "Directory.Build.props");
+        await File.WriteAllTextAsync(versionProps, Props("0.9.0"));
         var portableProbe = Path.Combine(_root, "portable-probe.ps1");
         var installerProbe = Path.Combine(_root, "installer-probe.ps1");
+        var storeProbe = Path.Combine(_root, "store-probe.ps1");
         await File.WriteAllTextAsync(portableProbe, ProbeScript(versionProps, "portable-version.txt"));
         await File.WriteAllTextAsync(installerProbe, ProbeScript(versionProps, "installer-version.txt"));
+        await File.WriteAllTextAsync(storeProbe, ProbeScript(versionProps, "store-version.txt"));
+        var script = Path.Combine(FindWorkspaceRoot(), "scripts", "publish-release.ps1");
+
+        await RunPowerShellAsync(
+            script,
+            "-Version", "1.0.0",
+            "-VersionProps", versionProps,
+            "-PortableScript", portableProbe,
+            "-InstallerScript", installerProbe,
+            "-StoreScript", storeProbe,
+            "-OutputRoot", _root);
+
+        AssertVersion(versionProps, "1.0.0");
+        Assert.Equal("1.0.0", (await File.ReadAllTextAsync(Path.Combine(_root, "portable-version.txt"))).Trim());
+        Assert.Equal("1.0.0", (await File.ReadAllTextAsync(Path.Combine(_root, "installer-version.txt"))).Trim());
+        Assert.Equal("1.0.0", (await File.ReadAllTextAsync(Path.Combine(_root, "store-version.txt"))).Trim());
+    }
+
+    [Fact]
+    public async Task Combined_release_without_a_version_reuses_current_version_without_incrementing()
+    {
+        Directory.CreateDirectory(_root);
+        var versionProps = Path.Combine(_root, "Directory.Build.props");
+        await File.WriteAllTextAsync(versionProps, Props("1.2.3"));
+        var portableProbe = Path.Combine(_root, "portable-probe.ps1");
+        var installerProbe = Path.Combine(_root, "installer-probe.ps1");
+        var storeProbe = Path.Combine(_root, "store-probe.ps1");
+        await File.WriteAllTextAsync(portableProbe, ProbeScript(versionProps, "portable-version.txt"));
+        await File.WriteAllTextAsync(installerProbe, ProbeScript(versionProps, "installer-version.txt"));
+        await File.WriteAllTextAsync(storeProbe, ProbeScript(versionProps, "store-version.txt"));
         var script = Path.Combine(FindWorkspaceRoot(), "scripts", "publish-release.ps1");
 
         await RunPowerShellAsync(
@@ -41,11 +90,10 @@ public sealed class ReleaseVersionScriptTests : IDisposable
             "-VersionProps", versionProps,
             "-PortableScript", portableProbe,
             "-InstallerScript", installerProbe,
+            "-StoreScript", storeProbe,
             "-OutputRoot", _root);
 
-        AssertVersion(versionProps, "0.4.0");
-        Assert.Equal("0.4.0", (await File.ReadAllTextAsync(Path.Combine(_root, "portable-version.txt"))).Trim());
-        Assert.Equal("0.4.0", (await File.ReadAllTextAsync(Path.Combine(_root, "installer-version.txt"))).Trim());
+        AssertVersion(versionProps, "1.2.3");
     }
 
     [Fact]
@@ -56,8 +104,10 @@ public sealed class ReleaseVersionScriptTests : IDisposable
         await File.WriteAllTextAsync(versionProps, Props("0.4.0"));
         var portableProbe = Path.Combine(_root, "portable-signing-probe.ps1");
         var installerProbe = Path.Combine(_root, "installer-signing-probe.ps1");
+        var storeProbe = Path.Combine(_root, "store-signing-probe.ps1");
         await File.WriteAllTextAsync(portableProbe, SigningProbeScript("portable-signing.txt"));
         await File.WriteAllTextAsync(installerProbe, SigningProbeScript("installer-signing.txt"));
+        await File.WriteAllTextAsync(storeProbe, SigningProbeScript("store-signing.txt"));
         var script = Path.Combine(FindWorkspaceRoot(), "scripts", "publish-release.ps1");
         var certificate = Path.Combine(_root, "release certificate.pfx");
 
@@ -66,6 +116,7 @@ public sealed class ReleaseVersionScriptTests : IDisposable
             "-VersionProps", versionProps,
             "-PortableScript", portableProbe,
             "-InstallerScript", installerProbe,
+            "-StoreScript", storeProbe,
             "-OutputRoot", _root,
             "-CertificatePath", certificate,
             "-CertificatePasswordEnvironmentVariable", "PCBRIDGE_RELEASE_PASSWORD",
@@ -74,6 +125,7 @@ public sealed class ReleaseVersionScriptTests : IDisposable
         const string expected = "release certificate.pfx|PCBRIDGE_RELEASE_PASSWORD|https://timestamp.example.test";
         Assert.Equal(expected, await File.ReadAllTextAsync(Path.Combine(_root, "portable-signing.txt")));
         Assert.Equal(expected, await File.ReadAllTextAsync(Path.Combine(_root, "installer-signing.txt")));
+        Assert.Equal(expected, await File.ReadAllTextAsync(Path.Combine(_root, "store-signing.txt")));
     }
 
     [Fact]
@@ -84,8 +136,10 @@ public sealed class ReleaseVersionScriptTests : IDisposable
         await File.WriteAllTextAsync(versionProps, Props("0.7.0"));
         var portableProbe = Path.Combine(_root, "portable-probe.ps1");
         var installerProbe = Path.Combine(_root, "installer-probe.ps1");
+        var storeProbe = Path.Combine(_root, "store-probe.ps1");
         await File.WriteAllTextAsync(portableProbe, ProbeScript(versionProps, "portable-version.txt"));
         await File.WriteAllTextAsync(installerProbe, ProbeScript(versionProps, "installer-version.txt"));
+        await File.WriteAllTextAsync(storeProbe, ProbeScript(versionProps, "store-version.txt"));
         var script = Path.Combine(FindWorkspaceRoot(), "scripts", "publish-release.ps1");
 
         var result = await RunPowerShellResultAsync(
@@ -93,6 +147,7 @@ public sealed class ReleaseVersionScriptTests : IDisposable
             "-VersionProps", versionProps,
             "-PortableScript", portableProbe,
             "-InstallerScript", installerProbe,
+            "-StoreScript", storeProbe,
             "-OutputRoot", _root,
             "-RequireTrustedSignature");
 

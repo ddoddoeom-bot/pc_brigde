@@ -1,5 +1,8 @@
 [CmdletBinding()]
 param(
+    [Parameter(Mandatory = $true)]
+    [ValidateSet("Major", "Minor", "Patch")]
+    [string]$Part,
     [string]$VersionProps = (Join-Path $PSScriptRoot "..\Directory.Build.props")
 )
 
@@ -16,31 +19,12 @@ if ($null -eq $productNode) {
 }
 
 $current = [System.Version]::Parse($productNode.InnerText.Trim())
-if ($current.Major -lt 0 -or $current.Minor -lt 0) {
-    throw "현재 제품 버전이 올바르지 않습니다: $($productNode.InnerText)"
-}
-$nextMinor = $current.Minor + 1
-$nextProduct = "$($current.Major).$nextMinor.0"
-$productNode.InnerText = $nextProduct
-
-$temporaryPath = $resolvedVersionProps + ".new"
-$settings = [System.Xml.XmlWriterSettings]::new()
-$settings.Indent = $true
-$settings.Encoding = [System.Text.UTF8Encoding]::new($false)
-try {
-    $writer = [System.Xml.XmlWriter]::Create($temporaryPath, $settings)
-    try {
-        $document.Save($writer)
-    }
-    finally {
-        $writer.Dispose()
-    }
-    Move-Item -LiteralPath $temporaryPath -Destination $resolvedVersionProps -Force
-}
-finally {
-    if (Test-Path -LiteralPath $temporaryPath) {
-        Remove-Item -LiteralPath $temporaryPath -Force
-    }
+$nextProduct = switch ($Part) {
+    "Major" { "$($current.Major + 1).0.0" }
+    "Minor" { "$($current.Major).$($current.Minor + 1).0" }
+    "Patch" { "$($current.Major).$($current.Minor).$($current.Build + 1)" }
 }
 
-Write-Output $nextProduct
+& (Join-Path $PSScriptRoot "set-release-version.ps1") `
+    -Version $nextProduct `
+    -VersionProps $resolvedVersionProps

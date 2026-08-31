@@ -20,6 +20,6 @@ public static class AppVersionInfo
         {
             return "버전 정보 없음";
         }
-        return $"버전 {version.Major}.{version.Minor}";
+        return $"버전 {version.Major}.{version.Minor}.{version.Build}";
     }
 }

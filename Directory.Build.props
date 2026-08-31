@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <Project>
   <PropertyGroup>
-    <PcBridgeVersion>0.9.0</PcBridgeVersion>
+    <PcBridgeVersion>1.0.0</PcBridgeVersion>
     <PcBridgeInstallerVersion>$([MSBuild]::Add(1, $([System.Version]::Parse('$(PcBridgeVersion)').Major))).$([System.Version]::Parse('$(PcBridgeVersion)').Minor).$([System.Version]::Parse('$(PcBridgeVersion)').Build)</PcBridgeInstallerVersion>
     <Version>$(PcBridgeVersion)</Version>
     <AssemblyVersion>$(PcBridgeVersion).0</AssemblyVersion>

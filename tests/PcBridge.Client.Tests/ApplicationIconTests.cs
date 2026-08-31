@@ -79,7 +79,7 @@ public sealed class ApplicationIconTests
     {
         var assembly = typeof(BridgeIconLoader).Assembly;
         var version = assembly.GetName().Version!;
-        Assert.Equal($"버전 {version.Major}.{version.Minor}", AppVersionInfo.GetDisplayText(assembly));
+        Assert.Equal($"버전 {version.Major}.{version.Minor}.{version.Build}", AppVersionInfo.GetDisplayText(assembly));
     }
 
     [Fact]
