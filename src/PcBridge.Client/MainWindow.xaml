@@ -78,9 +78,9 @@
                                             <StackPanel Orientation="Horizontal">
                                                 <TextBlock Text="&#xEA18;" FontFamily="{StaticResource IconFontFamily}"
                                                            Foreground="{StaticResource SuccessBrush}" FontSize="17" Margin="0,0,8,0" />
-                                                <TextBlock Text="P2P 연결 · 수동 수락" FontWeight="SemiBold" />
+                                                <TextBlock Text="{loc:Loc P2pManualAcceptance}" FontWeight="SemiBold" TextWrapping="Wrap" Width="140" />
                                             </StackPanel>
-                                            <TextBlock Text="파일은 선택한 PC와 주고받으며 자동으로 내려받지 않습니다."
+                                            <TextBlock Text="{loc:Loc HistoryDescription}"
                                                        Style="{StaticResource Caption}" Margin="0,7,0,0" />
                                         </StackPanel>
                                     </Border>
@@ -103,8 +103,8 @@
 
         <DataTemplate x:Key="WindowButtons">
             <StackPanel Orientation="Horizontal" shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                <Button Content="&#xE921;" Style="{StaticResource WindowControlButton}" ToolTip="최소화" Click="Minimize_Click" />
-                <Button Content="&#xE8BB;" Style="{StaticResource WindowControlButton}" ToolTip="닫기" Click="Close_Click" />
+                <Button Content="&#xE921;" Style="{StaticResource WindowControlButton}" ToolTip="{loc:Loc Minimize}" Click="Minimize_Click" />
+                <Button Content="&#xE8BB;" Style="{StaticResource WindowControlButton}" ToolTip="{loc:Loc Close}" Click="Close_Click" />
             </StackPanel>
         </DataTemplate>
 
@@ -162,21 +162,21 @@
                                 <TextBlock Text="&#xE7F8;" FontFamily="{StaticResource IconFontFamily}" FontSize="28"
                                            Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
-                            <TextBlock Text="이 PC 등록" FontSize="28" FontWeight="Bold" Margin="0,18,0,0" />
-                            <TextBlock Text="이 PC를 고유한 P2P 장치로 등록합니다. 같은 실행 파일을 다른 PC에서 열면 별도 장치로 등록됩니다."
+                            <TextBlock Text="{loc:Loc RegisterThisPc}" FontSize="28" FontWeight="Bold" Margin="0,18,0,0" />
+                            <TextBlock Text="{loc:Loc RegisterThisPcDescription}"
                                        Style="{StaticResource Caption}" FontSize="14" Margin="0,8,0,24" />
-                            <TextBlock Text="이 PC 이름" FontWeight="SemiBold" Margin="0,0,0,7" />
-                            <TextBox x:Name="SetupDeviceName" Text="집 PC" AutomationProperties.Name="이 PC 이름" />
-                            <TextBlock Text="잠금 PIN · 숫자 8자리" FontWeight="SemiBold" Margin="0,16,0,7" />
-                            <PasswordBox x:Name="SetupPin" MaxLength="8" AutomationProperties.Name="잠금 PIN" />
-                            <TextBlock Text="PIN 확인" FontWeight="SemiBold" Margin="0,16,0,7" />
-                            <PasswordBox x:Name="SetupPinConfirm" MaxLength="8" AutomationProperties.Name="잠금 PIN 확인"
+                            <TextBlock Text="{loc:Loc ThisPcName}" FontWeight="SemiBold" Margin="0,0,0,7" />
+                            <TextBox x:Name="SetupDeviceName" Text="{loc:Loc DefaultPcName}" AutomationProperties.Name="{loc:Loc ThisPcName}" />
+                            <TextBlock Text="{loc:Loc LockPinEightDigits}" FontWeight="SemiBold" Margin="0,16,0,7" />
+                            <PasswordBox x:Name="SetupPin" MaxLength="8" AutomationProperties.Name="{loc:Loc LockPinEightDigits}" />
+                            <TextBlock Text="{loc:Loc PinConfirmation}" FontWeight="SemiBold" Margin="0,16,0,7" />
+                            <PasswordBox x:Name="SetupPinConfirm" MaxLength="8" AutomationProperties.Name="{loc:Loc PinConfirmation}"
                                          KeyDown="SetupPinConfirm_KeyDown" />
-                            <TextBlock Text="PIN은 장치 키와 설정을 보호합니다. 다운로드 파일은 암호화하지 않습니다."
+                            <TextBlock Text="{loc:Loc PinProtectionDescription}"
                                        Style="{StaticResource Caption}" Margin="0,14,0,16" />
                             <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"
                                        Margin="0,0,0,10" AutomationProperties.LiveSetting="Assertive" />
-                            <Button Content="이 PC 등록" Style="{StaticResource PrimaryButton}" Click="CreateProfile_Click" />
+                            <Button Content="{loc:Loc RegisterThisPc}" Style="{StaticResource PrimaryButton}" Click="CreateProfile_Click" />
                         </StackPanel>
                     </Border>
                 </ScrollViewer>
@@ -211,17 +211,17 @@
                                 <TextBlock Text="&#xE72E;" FontFamily="{StaticResource IconFontFamily}" FontSize="26"
                                            Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                             </Border>
-                            <TextBlock Text="잠금 해제" FontSize="28" FontWeight="Bold" Margin="0,18,0,0" />
-                            <TextBlock Text="이 PC의 장치 인증정보와 전송 기록을 열려면 PIN을 입력하세요."
+                            <TextBlock Text="{loc:Loc Unlock}" FontSize="28" FontWeight="Bold" Margin="0,18,0,0" />
+                            <TextBlock Text="{loc:Loc UnlockDescription}"
                                        Style="{StaticResource Caption}" FontSize="14" Margin="0,8,0,24" />
-                            <TextBlock Text="숫자 8자리 PIN" FontWeight="SemiBold" Margin="0,0,0,7" />
-                            <PasswordBox x:Name="UnlockPin" MaxLength="8" AutomationProperties.Name="잠금 해제 PIN"
+                            <TextBlock Text="{loc:Loc EightDigitPin}" FontWeight="SemiBold" Margin="0,0,0,7" />
+                            <PasswordBox x:Name="UnlockPin" MaxLength="8" AutomationProperties.Name="{loc:Loc Unlock}"
                                          KeyDown="UnlockPin_KeyDown" />
-                            <Button Content="잠금 해제" Style="{StaticResource PrimaryButton}" Margin="0,16,0,0" Click="Unlock_Click" />
+                            <Button Content="{loc:Loc Unlock}" Style="{StaticResource PrimaryButton}" Margin="0,16,0,0" Click="Unlock_Click" />
                             <TextBlock Text="{Binding ErrorMessage}" TextWrapping="Wrap" Foreground="{StaticResource DangerBrush}"
                                        Margin="0,10,0,0" AutomationProperties.LiveSetting="Assertive" />
-                            <Button Content="이 PC 초기화" Style="{StaticResource DangerButton}" Margin="0,10,0,0" Click="ResetDevice_Click" />
-                            <TextBlock Text="초기화하면 이 PC의 연결과 기록은 사라지지만 다운로드 파일은 유지됩니다."
+                            <Button Content="{loc:Loc ResetThisPc}" Style="{StaticResource DangerButton}" Margin="0,10,0,0" Click="ResetDevice_Click" />
+                            <TextBlock Text="{loc:Loc ResetThisPcDescription}"
                                        Style="{StaticResource Caption}" Margin="0,10,0,0" />
                         </StackPanel>
                     </Border>
@@ -252,7 +252,7 @@
                         <Border Grid.Column="1" BorderBrush="#315774" BorderThickness="1,0,0,0" Margin="13,17" />
                         <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
                             <TextBlock Foreground="#D8E4EE" VerticalAlignment="Center">
-                                <Run Text="현재 PC · " /><Run Text="{Binding DeviceDisplayName, Mode=OneWay}" FontWeight="SemiBold" />
+                                <Run Text="{loc:Loc CurrentPcPrefix}" /><Run Text="{Binding DeviceDisplayName, Mode=OneWay}" FontWeight="SemiBold" />
                                 <Run Text="  (" /><Run Text="{Binding CurrentHostName, Mode=OneWay}" /><Run Text=")" />
                             </TextBlock>
                             <Ellipse Width="8" Height="8" Margin="20,0,8,0">
@@ -260,7 +260,7 @@
                                     <Style TargetType="Ellipse">
                                         <Setter Property="Fill" Value="{StaticResource SubtleBrush}" />
                                         <Style.Triggers>
-                                            <DataTrigger Binding="{Binding P2pStatus}" Value="P2P: 연결됨"><Setter Property="Fill" Value="{StaticResource SuccessBrush}" /></DataTrigger>
+                                            <DataTrigger Binding="{Binding IsP2pReady}" Value="True"><Setter Property="Fill" Value="{StaticResource SuccessBrush}" /></DataTrigger>
                                         </Style.Triggers>
                                     </Style>
                                 </Ellipse.Style>
@@ -272,17 +272,17 @@
                             <Button Style="{StaticResource HeaderButton}" Command="{Binding RefreshCommand}" Margin="0,0,8,0">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE72C;" FontFamily="{StaticResource IconFontFamily}" FontWeight="Normal" Margin="0,0,7,0" />
-                                    <TextBlock Text="새로고침" />
+                                    <TextBlock Text="{loc:Loc Refresh}" />
                                 </StackPanel>
                             </Button>
                             <Button Style="{StaticResource HeaderButton}" Command="{Binding LockCommand}" Margin="0,0,10,0">
                                 <StackPanel Orientation="Horizontal">
                                     <TextBlock Text="&#xE72E;" FontFamily="{StaticResource IconFontFamily}" FontWeight="Normal" Margin="0,0,7,0" />
-                                    <TextBlock Text="잠금" />
+                                    <TextBlock Text="{loc:Loc Lock}" />
                                 </StackPanel>
                             </Button>
-                            <Button Content="&#xE921;" Style="{StaticResource WindowControlButton}" ToolTip="최소화" Click="Minimize_Click" />
-                            <Button Content="&#xE8BB;" Style="{StaticResource WindowControlButton}" ToolTip="닫기" Click="Close_Click" />
+                            <Button Content="&#xE921;" Style="{StaticResource WindowControlButton}" ToolTip="{loc:Loc Minimize}" Click="Minimize_Click" />
+                            <Button Content="&#xE8BB;" Style="{StaticResource WindowControlButton}" ToolTip="{loc:Loc Close}" Click="Close_Click" />
                         </StackPanel>
                     </Grid>
                 </Border>
@@ -294,7 +294,7 @@
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="32" /><ColumnDefinition /></Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE724;" FontFamily="{StaticResource IconFontFamily}" FontSize="18" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="보내기" FontSize="15" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{loc:Loc NavSend}" FontSize="15" VerticalAlignment="Center" />
                             </Grid>
                         </TabItem.Header>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
@@ -312,16 +312,16 @@
                                         </Grid.ColumnDefinitions>
                                         <TextBlock Text="&#xE7F8;" FontFamily="{StaticResource IconFontFamily}" Foreground="{StaticResource InkBrush}"
                                                    FontSize="23" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                        <TextBlock Grid.Column="1" Text="받을 PC 선택" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
+                                        <TextBlock Grid.Column="1" Text="{loc:Loc SelectReceivingPcs}" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
                                         <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right">
-                                            <Button Content="전체 선택" Style="{StaticResource BulkSelectionButton}"
+                                            <Button Content="{loc:Loc SelectAll}" Style="{StaticResource BulkSelectionButton}"
                                                     Command="{Binding SelectAllDestinationsCommand}"
                                                     IsEnabled="{Binding CanSelectAnyDestination}" Margin="0,0,6,0"
-                                                    AutomationProperties.Name="온라인 PC 전체 선택" />
-                                            <Button Content="전체 해제" Style="{StaticResource BulkSelectionButton}"
+                                                    AutomationProperties.Name="{loc:Loc SelectAll}" />
+                                            <Button Content="{loc:Loc ClearAll}" Style="{StaticResource BulkSelectionButton}"
                                                     Command="{Binding ClearDestinationSelectionCommand}"
                                                     IsEnabled="{Binding CanClearDestinationSelection}"
-                                                    AutomationProperties.Name="받을 PC 전체 선택 해제" />
+                                                    AutomationProperties.Name="{loc:Loc ClearAll}" />
                                         </StackPanel>
                                     </Grid>
                                     <Border Grid.Row="2" Style="{StaticResource Card}" Padding="14">
@@ -336,7 +336,7 @@
                                                                           IsChecked="{Binding IsSelected, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                                                                           IsEnabled="{Binding CanSelect}"
                                                                           ToolTip="{Binding ErrorMessage}"
-                                                                          AutomationProperties.Name="{Binding DisplayName, StringFormat={}{0} 받을 PC 선택}">
+                                                                          AutomationProperties.Name="{Binding SelectionAutomationName}">
                                                                     <Grid>
                                                                         <Grid.ColumnDefinitions><ColumnDefinition Width="56" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                                                         <Border Width="46" Height="46" CornerRadius="9" Background="#EEF3F8" VerticalAlignment="Center">
@@ -361,7 +361,7 @@
                                                                 </CheckBox>
                                                                 <ComboBox Grid.Row="1" ItemsSource="{Binding Relations}" SelectedItem="{Binding SelectedRelation}"
                                                                           DisplayMemberPath="SpaceName" Margin="58,8,0,0"
-                                                                          AutomationProperties.Name="보낼 연결 공간">
+                                                                          AutomationProperties.Name="{loc:Loc SelectedRecipients}">
                                                                     <ComboBox.Style>
                                                                         <Style TargetType="ComboBox" BasedOn="{StaticResource {x:Type ComboBox}}">
                                                                             <Style.Triggers>
@@ -384,8 +384,8 @@
                                                     </Style>
                                                 </Border.Style>
                                                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                                                    <TextBlock Text="연결된 PC가 없습니다." FontWeight="SemiBold" HorizontalAlignment="Center" />
-                                                    <TextBlock Text="설정에서 연결 코드를 만들거나 입력하세요." Style="{StaticResource Caption}" Margin="0,5,0,0" />
+                                                    <TextBlock Text="{loc:Loc NoConnectedPcs}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                                    <TextBlock Text="{loc:Loc ConnectPcHint}" Style="{StaticResource Caption}" Margin="0,5,0,0" />
                                                 </StackPanel>
                                             </Border>
                                         </Grid>
@@ -396,7 +396,7 @@
                                     <Grid.RowDefinitions><RowDefinition Height="Auto" SharedSizeGroup="SendHeaderRow" /><RowDefinition Height="10" /><RowDefinition /></Grid.RowDefinitions>
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
                                         <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFontFamily}" Foreground="{StaticResource InkBrush}" FontSize="23" Margin="0,0,10,0" VerticalAlignment="Center" />
-                                        <TextBlock Text="파일 또는 폴더 보내기" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
+                                        <TextBlock Text="{loc:Loc SendFilesOrFolders}" Style="{StaticResource SectionHeading}" VerticalAlignment="Center" />
                                     </StackPanel>
                                     <Border Grid.Row="2" Background="#FBFDFF" BorderThickness="0"
                                             CornerRadius="12" AllowDrop="True" DragOver="SendDrop_DragOver" Drop="SendDrop_Drop"
@@ -414,22 +414,22 @@
                                                     <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFontFamily}" FontSize="32"
                                                                Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                 </Border>
-                                                <TextBlock Text="여기로 파일을 끌어오세요" FontSize="20" FontWeight="SemiBold"
+                                                <TextBlock Text="{loc:Loc DropFilesHere}" FontSize="20" FontWeight="SemiBold"
                                                            HorizontalAlignment="Center" Margin="0,18,0,0" />
-                                                <TextBlock x:Name="SelectedFilesText" Text="파일 또는 폴더를 선택하면 바로 전송할 수 있습니다."
+                                                <TextBlock x:Name="SelectedFilesText" Text="{loc:Loc SelectedFilesEmpty}"
                                                            Style="{StaticResource Caption}" FontSize="14" TextAlignment="Center" Margin="0,6,0,0" MaxWidth="470" />
                                                 <Border x:Name="SelectedBundleBadge" Visibility="Collapsed" Background="{DynamicResource AccentSoftBrush}"
                                                         BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1" CornerRadius="7" Padding="10,4"
                                                         HorizontalAlignment="Center" Margin="0,10,0,0">
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="&#xE8B7;" FontFamily="{StaticResource IconFontFamily}" Foreground="{DynamicResource AccentBrush}" Margin="0,0,6,0" />
-                                                        <TextBlock x:Name="SelectedBundleText" Text="ZIP 묶음" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
+                                                        <TextBlock x:Name="SelectedBundleText" Text="{loc:Loc ZipBundle}" Foreground="{DynamicResource AccentBrush}" FontWeight="SemiBold" />
                                                     </StackPanel>
                                                 </Border>
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" Margin="0,16,0,0"
                                                             shell:WindowChrome.IsHitTestVisibleInChrome="True">
-                                                    <Button Content="파일 선택" Click="SelectFiles_Click" Margin="0,0,8,0" />
-                                                    <Button Content="폴더 선택" Click="SelectFolder_Click" />
+                                                    <Button Content="{loc:Loc SelectFiles}" Click="SelectFiles_Click" Margin="0,0,8,0" />
+                                                    <Button Content="{loc:Loc SelectFolder}" Click="SelectFolder_Click" />
                                                 </StackPanel>
                                             </StackPanel>
                                             <Border Grid.Row="1" Background="#F3F7FB" BorderBrush="{StaticResource LineBrush}" BorderThickness="1" CornerRadius="9" Padding="14,10">
@@ -439,14 +439,14 @@
                                                         <TextBlock Text="&#xE7F8;" FontFamily="{StaticResource IconFontFamily}" HorizontalAlignment="Center" VerticalAlignment="Center" />
                                                     </Border>
                                                     <StackPanel Grid.Column="1" Margin="0,0,10,0">
-                                                        <TextBlock Text="선택한 받는 PC" Style="{StaticResource Caption}" />
+                                                        <TextBlock Text="{loc:Loc SelectedRecipients}" Style="{StaticResource Caption}" />
                                                         <TextBlock Text="{Binding SelectedDestinationSummary}" FontWeight="SemiBold" TextTrimming="CharacterEllipsis" />
                                                     </StackPanel>
-                                                    <TextBlock Grid.Column="2" Text="{Binding SelectedDestinationCount, StringFormat={}{0}대}" Foreground="{DynamicResource AccentBrush}"
+                                                    <TextBlock Grid.Column="2" Text="{Binding SelectedDestinationCountText}" Foreground="{DynamicResource AccentBrush}"
                                                                FontWeight="Bold" VerticalAlignment="Center" />
                                                 </Grid>
                                             </Border>
-                                            <TextBlock Grid.Row="3" Text="파일은 상대방이 받기를 누른 뒤 전송됩니다."
+                                            <TextBlock Grid.Row="3" Text="{loc:Loc ManualAcceptHint}"
                                                        Style="{StaticResource Caption}" TextAlignment="Center" HorizontalAlignment="Center" />
                                                 <Button Grid.Row="5" Style="{StaticResource PrimaryButton}"
                                                         Click="SendSelected_Click" IsEnabled="{Binding CanSendFiles}"
@@ -454,13 +454,13 @@
                                                         AutomationProperties.AutomationId="QuickSendButton">
                                                     <StackPanel Orientation="Horizontal">
                                                         <TextBlock Text="&#xE724;" FontFamily="{StaticResource IconFontFamily}" FontSize="18" Margin="0,0,9,0" />
-                                                        <TextBlock Text="전송 시작" FontWeight="SemiBold" />
+                                                        <TextBlock Text="{loc:Loc StartTransfer}" FontWeight="SemiBold" />
                                                     </StackPanel>
                                                 </Button>
                                             </Grid>
 
                                             <Border x:Name="PayloadPreparationPanel" Margin="1" Background="#FBFDFF"
-                                                    AutomationProperties.Name="전송 파일 준비 진행 상황"
+                                                    AutomationProperties.Name="{loc:Loc PreparationProgress}"
                                                     AutomationProperties.LiveSetting="Polite">
                                                 <Border.Style>
                                                     <Style TargetType="Border">
@@ -498,7 +498,7 @@
                                                     <ProgressBar Grid.Row="3" Height="12" Maximum="100"
                                                                  Value="{Binding Preparation.Percent, Mode=OneWay}"
                                                                  IsIndeterminate="{Binding Preparation.IsIndeterminate, Mode=OneWay}"
-                                                                 AutomationProperties.Name="압축 준비 진행률" />
+                                                                 AutomationProperties.Name="{loc:Loc ArchiveProgress}" />
                                                     <Grid Grid.Row="5">
                                                         <Grid.ColumnDefinitions>
                                                             <ColumnDefinition />
@@ -506,7 +506,7 @@
                                                             <ColumnDefinition />
                                                         </Grid.ColumnDefinitions>
                                                         <StackPanel Grid.Column="0">
-                                                            <TextBlock Text="처리 용량" Style="{StaticResource Caption}" />
+                                                            <TextBlock Text="{loc:Loc ProcessedSize}" Style="{StaticResource Caption}" />
                                                             <TextBlock Text="{Binding Preparation.BytesText}" FontFamily="Consolas"
                                                                        FontWeight="SemiBold" Margin="0,3,0,0" />
                                                         </StackPanel>
@@ -518,7 +518,7 @@
                                                                        HorizontalAlignment="Center" Margin="0,3,0,0" />
                                                         </StackPanel>
                                                         <StackPanel Grid.Column="2" HorizontalAlignment="Right">
-                                                            <TextBlock Text="전송 대상" Style="{StaticResource Caption}" HorizontalAlignment="Right" />
+                                                            <TextBlock Text="{loc:Loc Recipients}" Style="{StaticResource Caption}" HorizontalAlignment="Right" />
                                                             <TextBlock Text="{Binding Preparation.RecipientText}" FontWeight="SemiBold"
                                                                        HorizontalAlignment="Right" Margin="0,3,0,0" />
                                                         </StackPanel>
@@ -534,8 +534,8 @@
                                         <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="10" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                            <TextBlock Text="진행 중" FontSize="18" FontWeight="Bold" />
-                                            <TextBlock Grid.Column="1" Text="{Binding ActiveTransfers.Count, StringFormat={}{0}건}" Foreground="{StaticResource MutedBrush}" />
+                                            <TextBlock Text="{loc:Loc InProgress}" FontSize="18" FontWeight="Bold" />
+                                            <TextBlock Grid.Column="1" Text="{Binding ActiveTransfers.Count}" Foreground="{StaticResource MutedBrush}" />
                                         </Grid>
                                         <ItemsControl Grid.Row="2" ItemsSource="{Binding ActiveTransfers}">
                                             <ItemsControl.ItemTemplate>
@@ -561,13 +561,13 @@
                                                                    TextAlignment="Center" VerticalAlignment="Center" />
                                                         <TextBlock Grid.Column="4" Text="{Binding SpeedText}" FontFamily="Consolas" TextAlignment="Center" VerticalAlignment="Center" />
                                                         <TextBlock Grid.Column="5" Text="{Binding EtaText}" FontFamily="Consolas" TextAlignment="Center" VerticalAlignment="Center" />
-                                                        <Button Grid.Column="6" Content="취소" Style="{StaticResource DangerButton}" Tag="{Binding}"
+                                                        <Button Grid.Column="6" Content="{loc:Loc Cancel}" Style="{StaticResource DangerButton}" Tag="{Binding}"
                                                                 IsEnabled="{Binding CanCancel}" Click="CancelTransfer_Click" MinWidth="70" Margin="10,0,0,0" />
                                                     </Grid>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
-                                        <TextBlock Grid.Row="2" Text="현재 진행 중인 전송이 없습니다.">
+                                        <TextBlock Grid.Row="2" Text="{loc:Loc NoActiveTransfers}">
                                             <TextBlock.Style>
                                                 <Style TargetType="TextBlock" BasedOn="{StaticResource Caption}">
                                                     <Setter Property="Visibility" Value="Collapsed" />
@@ -587,7 +587,7 @@
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="32" /><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE896;" FontFamily="{StaticResource IconFontFamily}" FontSize="18" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="받기 요청" FontSize="15" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{loc:Loc NavIncoming}" FontSize="15" VerticalAlignment="Center" />
                                 <Border Grid.Column="2" Background="#E63B45" CornerRadius="10" MinWidth="20" Height="20" Padding="5,0">
                                     <Border.Style>
                                         <Style TargetType="Border">
@@ -602,8 +602,8 @@
                         <Grid Margin="30,26">
                             <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="12" /><RowDefinition /></Grid.RowDefinitions>
                             <StackPanel>
-                                <TextBlock Text="받기 요청" Style="{StaticResource SectionHeading}" />
-                                <TextBlock Text="PC 이름, 연결 공간, 파일명과 크기를 확인한 뒤 받기 또는 거절을 선택하세요."
+                                <TextBlock Text="{loc:Loc NavIncoming}" Style="{StaticResource SectionHeading}" />
+                                <TextBlock Text="{loc:Loc IncomingDescription}"
                                            Style="{StaticResource Caption}" FontSize="14" Margin="0,5,0,0" />
                             </StackPanel>
                             <ListBox Grid.Row="2" ItemsSource="{Binding IncomingTransfers}" SelectedItem="{Binding SelectedIncoming}">
@@ -625,7 +625,7 @@
                                                     <TextBlock Margin="0,8,0,0"><Run Text="{Binding SizeText, Mode=OneWay}" /><Run Text="  ·  " /><Run Text="{Binding StatusText, Mode=OneWay}" /></TextBlock>
                                                 </StackPanel>
                                                 <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Center">
-                                                    <Button Content="거절" Style="{StaticResource DangerButton}"
+                                                    <Button Content="{loc:Loc Reject}" Style="{StaticResource DangerButton}"
                                                             Command="{Binding DataContext.RejectTransferCommand, RelativeSource={RelativeSource AncestorType=Window}}"
                                                             CommandParameter="{Binding}" IsEnabled="{Binding CanReject}" Margin="0,0,8,0" />
                                                     <Button Content="{Binding AcceptText}" Style="{StaticResource PrimaryButton}"
@@ -645,8 +645,8 @@
                                     </Style>
                                 </Border.Style>
                                 <StackPanel HorizontalAlignment="Center" Margin="0,34">
-                                    <TextBlock Text="새로운 받기 요청이 없습니다." FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" />
-                                    <TextBlock Text="자동 다운로드는 하지 않으며 요청이 오면 알림음과 함께 이곳에 표시됩니다."
+                                    <TextBlock Text="{loc:Loc NoIncomingRequests}" FontSize="17" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                    <TextBlock Text="{loc:Loc NoAutomaticDownload}"
                                                Style="{StaticResource Caption}" Margin="0,6,0,0" />
                                 </StackPanel>
                             </Border>
@@ -659,15 +659,15 @@
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="32" /><ColumnDefinition /></Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE9D5;" FontFamily="{StaticResource IconFontFamily}" FontSize="18" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="전송 현황" FontSize="15" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{loc:Loc NavTransfers}" FontSize="15" VerticalAlignment="Center" />
                             </Grid>
                         </TabItem.Header>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="30,26">
-                                <TextBlock Text="전송 현황" Style="{StaticResource SectionHeading}" />
-                                <TextBlock Text="수락 대기부터 완료까지 현재 PC의 파일 전송 상태를 확인합니다."
+                                <TextBlock Text="{loc:Loc NavTransfers}" Style="{StaticResource SectionHeading}" />
+                                <TextBlock Text="{loc:Loc TransferStatusDescription}"
                                            Style="{StaticResource Caption}" FontSize="14" Margin="0,5,0,18" />
-                                <TextBlock Text="진행 중" Style="{StaticResource Subheading}" Margin="0,0,0,10" />
+                                <TextBlock Text="{loc:Loc InProgress}" Style="{StaticResource Subheading}" Margin="0,0,0,10" />
                                 <Grid>
                                     <ItemsControl ItemsSource="{Binding ActiveTransfers}">
                                         <ItemsControl.ItemTemplate>
@@ -683,13 +683,13 @@
                                                             <ContentControl Content="{Binding}" ContentTemplate="{StaticResource BundleBadgeContent}" />
                                                         </Border>
                                                         <TextBlock Text="{Binding DirectionText}" Style="{StaticResource Caption}" Margin="0,4,0,12" />
-                                                        <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100" AutomationProperties.Name="파일 전송 진행률" />
+                                                        <ProgressBar Value="{Binding Percent, Mode=OneWay}" Maximum="100" AutomationProperties.Name="{loc:Loc TransferProgress}" />
                                                         <Grid Margin="0,9,0,0">
                                                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="22" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                                             <TextBlock Text="{Binding StatusText}" TextTrimming="CharacterEllipsis" />
                                                             <TextBlock Grid.Column="1" Text="{Binding SpeedText}" FontFamily="Consolas" />
                                                             <TextBlock Grid.Column="3" Text="{Binding EtaText}" FontFamily="Consolas" />
-                                                            <Button Grid.Column="4" Content="전송 취소" Style="{StaticResource DangerButton}" Tag="{Binding}" IsEnabled="{Binding CanCancel}"
+                                                            <Button Grid.Column="4" Content="{loc:Loc CancelTransfer}" Style="{StaticResource DangerButton}" Tag="{Binding}" IsEnabled="{Binding CanCancel}"
                                                                     Click="CancelTransfer_Click" Margin="18,0,0,0" />
                                                         </Grid>
                                                     </StackPanel>
@@ -705,13 +705,13 @@
                                             </Style>
                                         </Border.Style>
                                         <StackPanel HorizontalAlignment="Center">
-                                            <TextBlock Text="진행 중인 전송이 없습니다." FontWeight="SemiBold" HorizontalAlignment="Center" />
-                                            <TextBlock Text="파일 전송을 시작하거나 상대 PC의 받기 요청을 수락하면 여기에 표시됩니다."
+                                            <TextBlock Text="{loc:Loc NoActiveTransfers}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                            <TextBlock Text="{loc:Loc NoActiveTransfersDetail}"
                                                        Style="{StaticResource Caption}" Margin="0,5,0,0" TextAlignment="Center" />
                                         </StackPanel>
                                     </Border>
                                 </Grid>
-                                <TextBlock Text="요청 및 완료 상태" Style="{StaticResource Subheading}" Margin="0,18,0,10" />
+                                <TextBlock Text="{loc:Loc RequestsAndCompleted}" Style="{StaticResource Subheading}" Margin="0,18,0,10" />
                                 <Grid>
                                     <ItemsControl ItemsSource="{Binding OutgoingTransfers}">
                                         <ItemsControl.ItemTemplate>
@@ -739,7 +739,7 @@
                                                 <Style.Triggers><DataTrigger Binding="{Binding OutgoingTransfers.Count}" Value="0"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers>
                                             </Style>
                                         </Border.Style>
-                                        <TextBlock Text="아직 보낸 요청이나 완료된 전송이 없습니다."
+                                        <TextBlock Text="{loc:Loc NoRequestsOrCompleted}"
                                                    Style="{StaticResource Caption}" TextAlignment="Center" HorizontalAlignment="Center" />
                                     </Border>
                                 </Grid>
@@ -753,7 +753,7 @@
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="32" /><ColumnDefinition /></Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE81C;" FontFamily="{StaticResource IconFontFamily}" FontSize="18" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="기록" FontSize="15" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{loc:Loc NavHistory}" FontSize="15" VerticalAlignment="Center" />
                             </Grid>
                         </TabItem.Header>
                         <Grid Margin="30,26">
@@ -761,10 +761,10 @@
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                 <StackPanel>
-                                    <TextBlock Text="이 PC의 전송 기록" Style="{StaticResource SectionHeading}" />
-                                    <TextBlock Text="전체 삭제해도 다운로드된 실제 파일은 유지됩니다." Style="{StaticResource Caption}" FontSize="14" Margin="0,5,0,0" />
+                                    <TextBlock Text="{loc:Loc TransferHistory}" Style="{StaticResource SectionHeading}" />
+                                    <TextBlock Text="{loc:Loc DeleteHistoryKeepsFiles}" Style="{StaticResource Caption}" FontSize="14" Margin="0,5,0,0" />
                                 </StackPanel>
-                                <Button Grid.Column="1" Content="전체 기록 삭제" Style="{StaticResource DangerButton}" Click="DeleteAllHistory_Click" VerticalAlignment="Top" />
+                                <Button Grid.Column="1" Content="{loc:Loc DeleteAllHistory}" Style="{StaticResource DangerButton}" Click="DeleteAllHistory_Click" VerticalAlignment="Top" />
                             </Grid>
                             <Grid Grid.Row="2">
                                 <ListBox ItemsSource="{Binding History}" SelectedItem="{Binding SelectedHistory}">
@@ -800,8 +800,8 @@
                                         </Style>
                                     </Border.Style>
                                     <StackPanel HorizontalAlignment="Center">
-                                        <TextBlock Text="아직 전송 기록이 없습니다." FontWeight="SemiBold" HorizontalAlignment="Center" />
-                                        <TextBlock Text="파일을 보내거나 받은 뒤 결과가 이 PC에 저장됩니다."
+                                        <TextBlock Text="{loc:Loc NoHistory}" FontWeight="SemiBold" HorizontalAlignment="Center" />
+                                        <TextBlock Text="{loc:Loc NoHistoryDescription}"
                                                    Style="{StaticResource Caption}" Margin="0,5,0,0" TextAlignment="Center" />
                                     </StackPanel>
                                 </Border>
@@ -815,13 +815,13 @@
                             <Grid>
                                 <Grid.ColumnDefinitions><ColumnDefinition Width="32" /><ColumnDefinition /></Grid.ColumnDefinitions>
                                 <TextBlock Text="&#xE713;" FontFamily="{StaticResource IconFontFamily}" FontSize="18" VerticalAlignment="Center" />
-                                <TextBlock Grid.Column="1" Text="설정" FontSize="15" VerticalAlignment="Center" />
+                                <TextBlock Grid.Column="1" Text="{loc:Loc NavSettings}" FontSize="15" VerticalAlignment="Center" />
                             </Grid>
                         </TabItem.Header>
                         <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                             <StackPanel Margin="30,26" MaxWidth="920" HorizontalAlignment="Left">
-                                <TextBlock Text="설정" Style="{StaticResource SectionHeading}" />
-                                <TextBlock Text="연결 공간, 전송 권한, 저장 위치와 보안을 관리합니다." Style="{StaticResource Caption}" FontSize="14" Margin="0,5,0,18" />
+                                <TextBlock Text="{loc:Loc NavSettings}" Style="{StaticResource SectionHeading}" />
+                                <TextBlock Text="{loc:Loc SettingsDescription}" Style="{StaticResource Caption}" FontSize="14" Margin="0,5,0,18" />
 
                                 <Border Style="{StaticResource Card}" Padding="16,12" Margin="0,0,0,12">
                                     <StackPanel Orientation="Horizontal" VerticalAlignment="Center"
@@ -832,7 +832,7 @@
                                                      IsChecked="{Binding IsKorean, Mode=OneWay}"
                                                      Command="{Binding SelectLanguageCommand}" CommandParameter="ko-KR"
                                                      MinHeight="40" Padding="10,0" VerticalContentAlignment="Center"
-                                                     AutomationProperties.Name="한국어" />
+                                                     AutomationProperties.Name="{loc:Loc Korean}" />
                                         <RadioButton Content="{loc:Loc English}" GroupName="AppLanguage"
                                                      IsChecked="{Binding IsEnglish, Mode=OneWay}"
                                                      Command="{Binding SelectLanguageCommand}" CommandParameter="en-US"
@@ -843,13 +843,13 @@
 
                                 <Border Style="{StaticResource Card}" Padding="16,14" Margin="0,0,0,12">
                                     <StackPanel>
-                                        <TextBlock Text="테마 컬러" Style="{StaticResource Subheading}" />
-                                        <TextBlock Text="원하는 색을 누르면 이 PC에 즉시 적용하고 저장합니다."
+                                        <TextBlock Text="{loc:Loc ThemeColor}" Style="{StaticResource Subheading}" />
+                                        <TextBlock Text="{loc:Loc ThemeDescription}"
                                                    Style="{StaticResource Caption}" Margin="0,4,0,8" />
                                         <ItemsControl ItemsSource="{Binding ThemeOptions}"
                                                       MaxWidth="620" HorizontalAlignment="Left"
                                                       AutomationProperties.AutomationId="ThemeColorPicker"
-                                                      AutomationProperties.Name="테마 컬러 선택">
+                                                      AutomationProperties.Name="{loc:Loc ThemeColor}">
                                             <ItemsControl.ItemsPanel>
                                                 <ItemsPanelTemplate>
                                                     <UniformGrid Columns="5" Rows="2" />
@@ -862,7 +862,7 @@
                                                                  Content="{Binding DisplayName}"
                                                                  IsChecked="{Binding IsSelected, Mode=OneWay}"
                                                                  ToolTip="{Binding DisplayName}"
-                                                                 AutomationProperties.Name="{Binding DisplayName, StringFormat={}{0} 테마 컬러}"
+                                                                 AutomationProperties.Name="{Binding AutomationName}"
                                                                  Command="{Binding DataContext.SelectThemeCommand, RelativeSource={RelativeSource AncestorType=ItemsControl}}"
                                                                  CommandParameter="{Binding}" />
                                                 </DataTemplate>
@@ -874,7 +874,7 @@
                                 <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                                     <StackPanel>
                                         <TextBlock Text="{loc:Loc ConnectedPcs}" Style="{StaticResource Subheading}" />
-                                        <TextBlock Text="신뢰한 PC를 추가하거나 기존 연결을 관리합니다."
+                                        <TextBlock Text="{loc:Loc ConnectedPcsDescription}"
                                                    Style="{StaticResource Caption}" Margin="0,5,0,14" />
                                         <Expander Header="{loc:Loc ConnectPc}" IsExpanded="False"
                                                   AutomationProperties.AutomationId="AdvancedConnectionManagement"
@@ -888,8 +888,8 @@
                                             </Border.Style>
                                             <Grid>
                                                 <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                                <TextBox Text="{Binding OwnedSpaceNameInput, UpdateSourceTrigger=PropertyChanged}" MaxLength="80" AutomationProperties.Name="내 연결 공간 이름" />
-                                                <Button Grid.Column="2" Content="내 연결 공간 만들기" Style="{StaticResource PrimaryButton}"
+                                                <TextBox Text="{Binding OwnedSpaceNameInput, UpdateSourceTrigger=PropertyChanged}" MaxLength="80" AutomationProperties.Name="{loc:Loc MyConnectionSpaceName}" />
+                                                <Button Grid.Column="2" Content="{loc:Loc CreateMyConnectionSpace}" Style="{StaticResource PrimaryButton}"
                                                         Command="{Binding CreateOwnedSpaceCommand}" IsEnabled="{Binding CanCreateOwnedSpace}" />
                                             </Grid>
                                         </Border>
@@ -906,7 +906,7 @@
                                                     <Border Background="{DynamicResource AccentSoftBrush}" BorderBrush="{DynamicResource AccentBorderBrush}" BorderThickness="1" CornerRadius="8" Padding="12">
                                                         <TextBlock Text="{Binding OwnedSpaceSummary}" FontWeight="SemiBold" TextWrapping="Wrap" />
                                                     </Border>
-                                                    <Button Grid.Column="1" Content="게스트 초대 코드 만들기" Command="{Binding CreatePairingCommand}"
+                                                    <Button Grid.Column="1" Content="{loc:Loc CreateGuestInviteCode}" Command="{Binding CreatePairingCommand}"
                                                             IsEnabled="{Binding CanCreatePairingRequest}" Margin="10,0,0,0" />
                                                 </Grid>
                                                 <ItemsControl ItemsSource="{Binding OwnedSpaceGuests}" Margin="0,8,0,0">
@@ -918,7 +918,7 @@
                                                                     <TextBlock Text="{Binding DisplayName}" FontWeight="SemiBold" />
                                                                     <TextBlock Text="{Binding HostName}" Style="{StaticResource Caption}" />
                                                                 </StackPanel>
-                                                                <Button Grid.Column="1" Content="참여 해제" Style="{StaticResource DangerButton}" Tag="{Binding}" Click="RemoveGuest_Click" />
+                                                                <Button Grid.Column="1" Content="{loc:Loc RemoveParticipant}" Style="{StaticResource DangerButton}" Tag="{Binding}" Click="RemoveGuest_Click" />
                                                             </Grid>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
@@ -927,12 +927,12 @@
                                         </Border>
 
                                         <Border BorderBrush="{StaticResource LineBrush}" BorderThickness="0,1,0,0" Margin="0,18,0,16" />
-                                        <TextBlock Text="다른 호스트의 연결 공간 참여" FontWeight="SemiBold" />
-                                        <TextBlock Text="상대 호스트가 만든 숫자 8자리 코드를 입력하세요." Style="{StaticResource Caption}" Margin="0,4,0,9" />
+                                        <TextBlock Text="{loc:Loc JoinAnotherHost}" FontWeight="SemiBold" />
+                                        <TextBlock Text="{loc:Loc JoinCodeDescription}" Style="{StaticResource Caption}" Margin="0,4,0,9" />
                                         <Grid>
                                             <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="10" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                            <TextBox Text="{Binding PairingCodeInput, UpdateSourceTrigger=PropertyChanged}" MaxLength="8" AutomationProperties.Name="8자리 연결 코드" />
-                                            <Button Grid.Column="2" Content="연결 공간 참여" Style="{StaticResource PrimaryButton}"
+                                            <TextBox Text="{Binding PairingCodeInput, UpdateSourceTrigger=PropertyChanged}" MaxLength="8" AutomationProperties.Name="{loc:Loc EightDigitConnectionCode}" />
+                                            <Button Grid.Column="2" Content="{loc:Loc JoinConnectionSpace}" Style="{StaticResource PrimaryButton}"
                                                     Command="{Binding JoinPairingCommand}" IsEnabled="{Binding CanJoinPairing}" />
                                         </Grid>
                                         <TextBlock Text="{Binding ActivePairingSummary}" Foreground="{DynamicResource AccentBrush}"
@@ -958,7 +958,7 @@
                                                 </Style>
                                             </Border.Style>
                                             <StackPanel>
-                                                <TextBlock Text="참여 중인 연결 공간" FontWeight="SemiBold" Margin="0,16,0,6" />
+                                                <TextBlock Text="{loc:Loc JoinedConnectionSpaces}" FontWeight="SemiBold" Margin="0,16,0,6" />
                                                 <ItemsControl ItemsSource="{Binding JoinedSpaces}">
                                                     <ItemsControl.ItemTemplate>
                                                         <DataTemplate>
@@ -968,7 +968,7 @@
                                                                     <TextBlock Text="{Binding Name}" FontWeight="SemiBold" />
                                                                     <TextBlock Text="{Binding RoleText}" Style="{StaticResource Caption}" />
                                                                 </StackPanel>
-                                                                <Button Grid.Column="1" Content="나가기" Style="{StaticResource DangerButton}" Tag="{Binding}" Click="LeaveSpace_Click" />
+                                                                <Button Grid.Column="1" Content="{loc:Loc Leave}" Style="{StaticResource DangerButton}" Tag="{Binding}" Click="LeaveSpace_Click" />
                                                             </Grid>
                                                         </DataTemplate>
                                                     </ItemsControl.ItemTemplate>
@@ -986,7 +986,7 @@
                                                 </Style>
                                             </Border.Style>
                                             <StackPanel>
-                                                <TextBlock Text="양쪽 PC에 표시된 4자리 확인번호가 같을 때만 승인하세요."
+                                                <TextBlock Text="{loc:Loc VerifyPairingCode}"
                                                            Style="{StaticResource Caption}" Margin="0,14,0,0" />
                                                 <ListBox ItemsSource="{Binding Pairings}" SelectedItem="{Binding SelectedPairing}" Margin="0,8,0,0"
                                                          AutomationProperties.AutomationId="PairingRequestList">
@@ -1001,16 +1001,16 @@
                                                                 <StackPanel>
                                                                     <TextBlock Text="{Binding SpaceName}" FontWeight="SemiBold" />
                                                                     <TextBlock><Run Text="{Binding JoiningDeviceName, Mode=OneWay}" FontWeight="Bold" /><Run Text=" · " /><Run Text="{Binding JoiningHostName, Mode=OneWay}" /></TextBlock>
-                                                                    <TextBlock Foreground="{StaticResource MutedBrush}"><Run Text="확인번호 " /><Run Text="{Binding VerificationNumber, Mode=OneWay}" FontWeight="Bold" /><Run Text=" · " /><Run Text="{Binding Status, Mode=OneWay}" /></TextBlock>
+                                                                    <TextBlock Foreground="{StaticResource MutedBrush}"><Run Text="{loc:Loc VerificationNumberPrefix}" /><Run Text="{Binding VerificationNumber, Mode=OneWay}" FontWeight="Bold" /><Run Text=" · " /><Run Text="{Binding Status, Mode=OneWay}" /></TextBlock>
                                                                 </StackPanel>
                                                             </Border>
                                                         </DataTemplate>
                                                     </ListBox.ItemTemplate>
                                                 </ListBox>
                                                 <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,8,0,0">
-                                                    <Button Content="거절" Style="{StaticResource DangerButton}" Command="{Binding RejectPairingCommand}"
+                                                    <Button Content="{loc:Loc Reject}" Style="{StaticResource DangerButton}" Command="{Binding RejectPairingCommand}"
                                                             IsEnabled="{Binding HasSelectedPairing}" Margin="0,0,8,0" />
-                                                    <Button Content="번호 확인 후 승인" Style="{StaticResource PrimaryButton}" Command="{Binding ApprovePairingCommand}"
+                                                    <Button Content="{loc:Loc ApproveAfterVerification}" Style="{StaticResource PrimaryButton}" Command="{Binding ApprovePairingCommand}"
                                                             IsEnabled="{Binding HasSelectedPairing}" />
                                                 </StackPanel>
                                             </StackPanel>
@@ -1022,25 +1022,25 @@
 
                                 <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                                     <StackPanel>
-                                        <TextBlock Text="전송 권한과 알림" Style="{StaticResource Subheading}" />
-                                        <CheckBox Content="수신 전용 · 이 PC에서 파일 보내기 금지" IsChecked="{Binding ReceiveOnly}" Margin="0,10,0,0" />
-                                        <CheckBox Content="요청·수락·완료 알림음 사용" IsChecked="{Binding SoundsEnabled}" />
-                                        <Button Content="설정 저장" Style="{StaticResource PrimaryButton}" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Left" Margin="0,10,0,0" />
+                                        <TextBlock Text="{loc:Loc TransferPermissionsAndSounds}" Style="{StaticResource Subheading}" />
+                                        <CheckBox Content="{loc:Loc ReceiveOnly}" IsChecked="{Binding ReceiveOnly}" Margin="0,10,0,0" />
+                                        <CheckBox Content="{loc:Loc EnableSounds}" IsChecked="{Binding SoundsEnabled}" />
+                                        <Button Content="{loc:Loc SaveSettings}" Style="{StaticResource PrimaryButton}" Command="{Binding SaveSettingsCommand}" HorizontalAlignment="Left" Margin="0,10,0,0" />
                                     </StackPanel>
                                 </Border>
 
                                 <Border Style="{StaticResource Card}" Margin="0,0,0,12">
                                     <StackPanel>
-                                        <TextBlock Text="포터블 저장 위치" Style="{StaticResource Subheading}" />
+                                        <TextBlock Text="{loc:Loc StorageLocation}" Style="{StaticResource Subheading}" />
                                         <TextBlock Text="{Binding DownloadPath}" TextWrapping="Wrap" Margin="0,8,0,12" FontFamily="Consolas" />
-                                        <Button Content="다운로드 폴더 열기" Command="{Binding OpenDownloadFolderCommand}" HorizontalAlignment="Left" />
-                                        <TextBlock Text="FAT32는 한 번에 4GB 미만만 저장할 수 있습니다. 큰 파일에는 exFAT 또는 NTFS를 사용하세요."
+                                        <Button Content="{loc:Loc OpenDownloads}" Command="{Binding OpenDownloadFolderCommand}" HorizontalAlignment="Left" />
+                                        <TextBlock Text="{loc:Loc Fat32Warning}"
                                                    Style="{StaticResource Caption}" Margin="0,12,0,0" />
                                     </StackPanel>
                                 </Border>
 
                                 <Border Style="{StaticResource Card}" Margin="0,0,0,12" Padding="16,12">
-                                    <TextBlock Text="PC 간 P2P 전송 · 수신 승인 필요 · 받은 파일 암호화 안 함"
+                                    <TextBlock Text="{loc:Loc SecuritySummary}"
                                                TextWrapping="Wrap" FontWeight="SemiBold" />
                                 </Border>
 
@@ -1048,17 +1048,17 @@
                                     <Grid>
                                         <Grid.ColumnDefinitions><ColumnDefinition /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
                                         <StackPanel Margin="0,0,16,0">
-                                            <TextBlock Text="개발자 피드백" Style="{StaticResource Subheading}" />
-                                            <TextBlock Text="오류 제보나 개선 의견을 아래 이메일로 보내주세요."
+                                            <TextBlock Text="{loc:Loc DeveloperFeedback}" Style="{StaticResource Subheading}" />
+                                            <TextBlock Text="{loc:Loc DeveloperFeedbackDescription}"
                                                        Style="{StaticResource Caption}" Margin="0,5,0,8" />
                                              <TextBlock FontFamily="Consolas" FontSize="14">
                                                  <Hyperlink NavigateUri="mailto:ddoddoeom@gmail.com" RequestNavigate="DeveloperEmail_RequestNavigate"
-                                                            AutomationProperties.Name="개발자 피드백 이메일 열기">ddoddoeom@gmail.com</Hyperlink>
+                                                            AutomationProperties.Name="{loc:Loc OpenDeveloperEmail}">ddoddoeom@gmail.com</Hyperlink>
                                              </TextBlock>
                                              <TextBlock Text="{Binding VersionDisplayText}" Style="{StaticResource Caption}" Margin="0,6,0,0"
-                                                        AutomationProperties.Name="프로그램 버전" />
+                                                        AutomationProperties.Name="{loc:Loc ProgramVersion}" />
                                          </StackPanel>
-                                        <Button Grid.Column="1" Content="이메일 복사" Click="CopyDeveloperEmail_Click"
+                                        <Button Grid.Column="1" Content="{loc:Loc CopyEmail}" Click="CopyDeveloperEmail_Click"
                                                 VerticalAlignment="Center" MinWidth="104" />
                                     </Grid>
                                 </Border>

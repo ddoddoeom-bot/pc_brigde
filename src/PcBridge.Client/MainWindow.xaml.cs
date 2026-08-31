@@ -7,6 +7,7 @@ using System.Windows.Interop;
 using System.Windows.Navigation;
 using PcBridge.Client.ViewModels;
 using PcBridge.Client.Distribution;
+using PcBridge.Client.Localization;
 using PcBridge.Client.Services;
 using FileOpenDialog = Microsoft.Win32.OpenFileDialog;
 using FolderOpenDialog = Microsoft.Win32.OpenFolderDialog;
@@ -20,6 +21,7 @@ public partial class MainWindow : Window
     private readonly NotificationService _notifications;
     private readonly MainViewModel _viewModel;
     private readonly TrayWindowController _trayWindow;
+    private readonly ILocalizationService _localization = LocalizationService.Current;
     private readonly List<string> _selectedPaths = [];
     private bool _closingAfterCleanup;
     private bool _cleanupInProgress;
@@ -83,7 +85,7 @@ public partial class MainWindow : Window
     {
         var dialog = new FileOpenDialog
         {
-            Title = "보낼 파일 선택",
+            Title = _localization["ChooseFilesTitle"],
             Multiselect = true,
             CheckFileExists = true
         };
@@ -92,7 +94,7 @@ public partial class MainWindow : Window
 
     private void SelectFolder_Click(object sender, RoutedEventArgs e)
     {
-        var dialog = new FolderOpenDialog { Title = "보낼 폴더 선택", Multiselect = false };
+        var dialog = new FolderOpenDialog { Title = _localization["ChooseFolderTitle"], Multiselect = false };
         if (dialog.ShowDialog(this) == true) SetSelectedPaths([dialog.FolderName]);
     }
 
@@ -111,7 +113,7 @@ public partial class MainWindow : Window
     {
         if (_selectedPaths.Count == 0)
         {
-            WpfMessageBox.Show(this, "보낼 파일이나 폴더를 먼저 선택하세요.", "파일 선택", MessageBoxButton.OK, MessageBoxImage.Information);
+            WpfMessageBox.Show(this, _localization["SelectFileFirst"], _localization["FileSelection"], MessageBoxButton.OK, MessageBoxImage.Information);
             return;
         }
 
@@ -119,7 +121,7 @@ public partial class MainWindow : Window
         if (string.IsNullOrWhiteSpace(_viewModel.ErrorMessage))
         {
             _selectedPaths.Clear();
-            SelectedFilesText.Text = "여기로 파일을 끌어오거나 찾아보기로 선택하세요.";
+            SelectedFilesText.Text = _localization["SelectedFilesEmpty"];
             SelectedBundleBadge.Visibility = Visibility.Collapsed;
         }
     }
@@ -128,8 +130,8 @@ public partial class MainWindow : Window
     {
         if (sender is not System.Windows.Controls.Button { Tag: TransferItemViewModel item }) return;
         var result = WpfMessageBox.Show(this,
-            $"{item.FileName} 전송을 취소할까요?\n받던 임시 파일은 이어받기를 위해 보존됩니다.",
-            "전송 취소", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            _localization.Format("CancelTransferPromptFormat", item.FileName),
+            _localization["CancelTransfer"], MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (result == MessageBoxResult.Yes && _viewModel.CancelTransferCommand.CanExecute(item))
             _viewModel.CancelTransferCommand.Execute(item);
     }
@@ -137,8 +139,8 @@ public partial class MainWindow : Window
     private async void DeleteAllHistory_Click(object sender, RoutedEventArgs e)
     {
         var result = WpfMessageBox.Show(this,
-            "이 PC의 전송 기록을 모두 삭제할까요?\n다운로드된 실제 파일은 삭제되지 않습니다.",
-            "전체 기록 삭제", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            _localization["DeleteHistoryPrompt"],
+            _localization["DeleteAllHistory"], MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (result == MessageBoxResult.Yes) await _viewModel.DeleteAllHistoryAsync();
     }
 
@@ -146,8 +148,8 @@ public partial class MainWindow : Window
     {
         if (sender is not System.Windows.Controls.Button { Tag: ConnectionSpaceViewModel space }) return;
         var result = WpfMessageBox.Show(this,
-            $"{space.Name}에서 나갈까요?\n다른 연결 공간과 전송 기록은 유지됩니다.",
-            "연결 공간 나가기", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            _localization.Format("LeaveSpacePromptFormat", space.Name),
+            _localization["LeaveSpaceTitle"], MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (result == MessageBoxResult.Yes) await _viewModel.LeaveJoinedSpaceAsync(space);
     }
 
@@ -155,16 +157,16 @@ public partial class MainWindow : Window
     {
         if (sender is not System.Windows.Controls.Button { Tag: ConnectionSpaceMemberViewModel member }) return;
         var result = WpfMessageBox.Show(this,
-            $"{member.DisplayName}의 내 연결 공간 참여를 해제할까요?\n다른 연결 공간 관계는 유지됩니다.",
-            "게스트 참여 해제", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            _localization.Format("RemoveGuestPromptFormat", member.DisplayName),
+            _localization["RemoveGuestTitle"], MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (result == MessageBoxResult.Yes) await _viewModel.RemoveOwnedSpaceGuestAsync(member);
     }
 
     private async void ResetDevice_Click(object sender, RoutedEventArgs e)
     {
         var result = WpfMessageBox.Show(this,
-            "이 PC의 인증키, 연결 목록, 설정을 초기화할까요?\n다운로드 폴더의 실제 파일은 유지됩니다.",
-            "이 PC 초기화", MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
+            _localization["ResetPrompt"],
+            _localization["ResetThisPc"], MessageBoxButton.YesNo, MessageBoxImage.Warning, MessageBoxResult.No);
         if (result == MessageBoxResult.Yes) await _viewModel.ResetPortableDeviceAsync();
     }
 
@@ -174,17 +176,17 @@ public partial class MainWindow : Window
         _selectedPaths.AddRange(paths.Where(path => File.Exists(path) || Directory.Exists(path)).Distinct(StringComparer.OrdinalIgnoreCase));
         SelectedFilesText.Text = _selectedPaths.Count switch
         {
-            0 => "선택된 파일이 없습니다.",
+            0 => _localization["NoFilesSelected"],
             1 => _selectedPaths[0],
-            _ => $"{Path.GetFileName(_selectedPaths[0])} 외 {_selectedPaths.Count - 1}개 항목"
+            _ => _localization.Format("MultipleItemsFormat", Path.GetFileName(_selectedPaths[0]), _selectedPaths.Count - 1)
         };
         var createsArchive = _selectedPaths.Count > 1 ||
             (_selectedPaths.Count == 1 && Directory.Exists(_selectedPaths[0]));
         SelectedBundleBadge.Visibility = createsArchive ? Visibility.Visible : Visibility.Collapsed;
         if (createsArchive)
         {
-            var itemKind = _selectedPaths.All(File.Exists) ? "파일" : "항목";
-            SelectedBundleText.Text = $"{_selectedPaths.Count:N0}개 {itemKind} · ZIP 묶음";
+            var itemKind = _selectedPaths.All(File.Exists) ? _localization["FilesLabel"] : _localization["ItemsLabel"];
+            SelectedBundleText.Text = _localization.Format("BundleSelectionFormat", _selectedPaths.Count, itemKind);
         }
     }
 
@@ -196,8 +198,8 @@ public partial class MainWindow : Window
         }
         catch (Exception)
         {
-            WpfMessageBox.Show(this, $"메일 프로그램을 열 수 없습니다.\n{DeveloperEmail}",
-                "개발자 피드백", MessageBoxButton.OK, MessageBoxImage.Information);
+            WpfMessageBox.Show(this, _localization.Format("EmailOpenFailedFormat", DeveloperEmail),
+                _localization["DeveloperFeedback"], MessageBoxButton.OK, MessageBoxImage.Information);
         }
         e.Handled = true;
     }
@@ -207,13 +209,13 @@ public partial class MainWindow : Window
         try
         {
             System.Windows.Clipboard.SetText(DeveloperEmail);
-            WpfMessageBox.Show(this, "개발자 이메일 주소를 복사했습니다.",
-                "개발자 피드백", MessageBoxButton.OK, MessageBoxImage.Information);
+            WpfMessageBox.Show(this, _localization["EmailCopied"],
+                _localization["DeveloperFeedback"], MessageBoxButton.OK, MessageBoxImage.Information);
         }
         catch (Exception)
         {
-            WpfMessageBox.Show(this, $"이메일 주소를 복사하지 못했습니다.\n{DeveloperEmail}",
-                "개발자 피드백", MessageBoxButton.OK, MessageBoxImage.Warning);
+            WpfMessageBox.Show(this, _localization.Format("EmailCopyFailedFormat", DeveloperEmail),
+                _localization["DeveloperFeedback"], MessageBoxButton.OK, MessageBoxImage.Warning);
         }
     }
 
@@ -231,6 +233,6 @@ public partial class MainWindow : Window
         await _viewModel.DisposeAsync();
         _trayWindow.Dispose();
         _closingAfterCleanup = true;
-        Close();
+        _ = Dispatcher.BeginInvoke(Close, System.Windows.Threading.DispatcherPriority.Normal);
     }
 }

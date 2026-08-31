@@ -1,6 +1,6 @@
 # PC Bridge
 
-집·학원·가족 PC처럼 내가 관리하는 Windows 장치끼리 파일을 직접 보내는 앱입니다. USB용 포터블 ZIP과 사용자별 Windows MSI 설치형을 함께 제공하며, 양쪽에서 같은 버전의 `PCBridge.exe`가 실행 중일 때 동작합니다.
+집·학원·가족 PC처럼 내가 관리하는 Windows 장치끼리 파일을 직접 보내는 앱입니다. USB용 포터블 ZIP, 사용자별 Windows MSI 설치형, Microsoft Store용 MSIX를 제공하며 양쪽에서 같은 버전의 PC Bridge가 실행 중일 때 동작합니다. UI는 한국어와 영어를 지원합니다.
 
 ## 핵심 구조
 
@@ -117,15 +117,28 @@ v0.8부터 온라인 판정과 최초 페어링은 실제 WebRTC DTLS 인증서 
 dotnet test .\PcBridge.slnx -c Release
 .\scripts\publish-portable.ps1
 .\scripts\publish-installer.ps1
+.\scripts\publish-store.ps1
 ```
 
-완성물은 `artifacts/PCBridge-Portable`, `artifacts/PCBridge-Portable.zip`, `artifacts/PCBridge-Installed`, `artifacts/PCBridge-Setup.msi`로 생성됩니다. 포터블 게시 스크립트는 기존 폴더의 `.pcbridge`와 `다운로드`를 보존합니다. ZIP과 MSI에는 인증정보·기존 다운로드·중계 또는 서버 실행 파일을 넣지 않습니다.
+완성물은 `artifacts/PCBridge-Portable`, `artifacts/PCBridge-Portable.zip`, `artifacts/PCBridge-Installed`, `artifacts/PCBridge-Setup.msi`, `artifacts/PCBridge.msix`, `artifacts/PCBridge.sbom.cdx.json`으로 생성됩니다. 포터블 게시 스크립트는 기존 폴더의 `.pcbridge`와 `다운로드`를 보존합니다. ZIP·MSI·MSIX에는 인증정보·기존 다운로드·중계 또는 서버 실행 파일을 넣지 않습니다.
 
-현재 제품 버전의 단일 원본은 `Directory.Build.props`이며 설정 화면에는 `버전 0.9`로 표시됩니다. 이전 1.x 설치본에서 바로 갱신할 수 있도록 MSI 내부 호환 버전은 같은 원본에서 `1.9.0`으로 자동 파생됩니다. 이는 설치 순서 판정용이며 앱과 EXE의 제품 버전은 `0.9.0`입니다. 위의 개별 게시 스크립트는 현재 버전을 유지합니다. 다음 공식 릴리스를 만들 때는 아래 명령 하나를 사용하며, 앱 버전을 한 번만 0.1 올린 뒤 포터블 ZIP과 MSI를 함께 생성합니다.
+현재 제품 버전의 단일 원본은 `Directory.Build.props`이며 1.0 출시 후보는 `1.0.0`입니다. 버전은 빌드할 때 자동으로 오르지 않습니다. 먼저 새 버전을 명시적으로 정한 뒤 Portable·MSI·MSIX를 같은 버전으로 생성합니다.
 
 ```powershell
-.\scripts\publish-release.ps1
+.\scripts\publish-release.ps1 -Version 1.0.0
 ```
+
+다음 패치 릴리스는 `1.0.1`, 기능 릴리스는 `1.1.0`처럼 지정합니다. 현재 버전만 유지해 다시 만들 때는 `-Version`을 생략합니다. Microsoft Store 제출본은 Partner Center에서 예약한 값을 직접 주입해야 하며 개발용 기본 identity로는 제출 모드가 시작되지 않습니다.
+
+```powershell
+.\scripts\publish-release.ps1 -Version 1.0.0 -StoreSubmission `
+  -PackageName '<Partner Center Package/Identity/Name>' `
+  -Publisher '<Partner Center Publisher>' `
+  -PublisherDisplayName '<Partner Center display name>' `
+  -StoreRevision 0
+```
+
+제품 버전은 `1.0.0`처럼 사용자가 보는 SemVer이고, `StoreRevision`은 같은 제품 버전을 Store에 다시 제출할 때만 `0`, `1`, `2` 순서로 올리는 4번째 MSIX 번호입니다. 기능이나 수정 내용이 바뀌면 `StoreRevision`만 올리지 말고 제품 버전을 `1.0.1` 또는 `1.1.0`으로 바꿉니다.
 
 신뢰된 PFX 코드 서명 인증서가 준비된 공식 배포는 비밀번호를 파일이나 명령 인수에 적지 않고 환경 변수로 전달합니다. EXE를 먼저 서명하고 MSI 생성 후 MSI도 서명하며, 신뢰 체인 검증이 실패하면 배포가 중단됩니다.
 
@@ -135,7 +148,7 @@ $env:PCBRIDGE_SIGNING_PASSWORD = '<PFX 비밀번호>'
 Remove-Item Env:\PCBRIDGE_SIGNING_PASSWORD
 ```
 
-신뢰 인증서가 아직 없는 내부 기능 QA 빌드는 `publish-release.ps1`에서 `-RequireTrustedSignature`를 빼고 만들 수 있지만, 이 산출물은 `NotSigned`이며 SmartScreen 경고를 해결한 공식 외부 배포본이 아닙니다. 자체서명 인증서는 서명 파이프라인 자동 테스트에서만 사용합니다.
+신뢰 인증서가 아직 없는 내부 기능 QA 빌드는 `publish-release.ps1`에서 `-RequireTrustedSignature`를 빼고 만들 수 있지만, 이 산출물은 `NotSigned`이며 SmartScreen 경고를 해결한 공식 외부 배포본이 아닙니다. 자체서명 인증서는 서명 파이프라인 자동 테스트에서만 사용합니다. Store 제출 전에는 `scripts/verify-v1-release.ps1 -RequireWackPass`로 제품 버전, ZIP/MSIX 구조, CycloneDX SBOM, SHA-256과 WACK 결과를 확인하고 `docs/release/V1_RELEASE_EVIDENCE.md`의 외부 게이트도 모두 확인합니다.
 
 ### 남은 실제 장치 검증
 

@@ -52,6 +52,26 @@ public sealed class ApplicationIconTests
     }
 
     [Fact]
+    public void Store_package_and_listing_assets_have_the_required_dimensions()
+    {
+        var assets = Path.Combine(FindWorkspaceRoot(), "installer", "PcBridge.StorePackage", "Assets");
+        var expected = new Dictionary<string, Size>(StringComparer.OrdinalIgnoreCase)
+        {
+            ["StoreLogo.png"] = new(50, 50),
+            ["Square44x44Logo.png"] = new(44, 44),
+            ["Square150x150Logo.png"] = new(150, 150),
+            ["StoreListing300x300.png"] = new(300, 300),
+            ["Wide310x150Logo.png"] = new(310, 150)
+        };
+
+        foreach (var (fileName, size) in expected)
+        {
+            using var image = new Bitmap(Path.Combine(assets, fileName));
+            Assert.Equal(size, image.Size);
+        }
+    }
+
+    [Fact]
     public void Client_assembly_and_installer_consume_the_shared_product_version()
     {
         var root = FindWorkspaceRoot();
@@ -78,11 +98,11 @@ public sealed class ApplicationIconTests
     public void Application_manifest_declares_per_monitor_v2_dpi_awareness()
     {
         var root = FindWorkspaceRoot();
-        var project = XDocument.Load(Path.Combine(root, "src", "PcBridge.Client", "PcBridge.Client.csproj"));
+        var manifest = XDocument.Load(Path.Combine(root, "src", "PcBridge.Client", "app.manifest"));
 
-        Assert.Contains(project.Descendants(), element =>
-            element.Name.LocalName == "ApplicationHighDpiMode" &&
-            element.Value == "PerMonitorV2");
+        Assert.Contains(manifest.Descendants(), element =>
+            element.Name.LocalName == "dpiAwareness" &&
+            element.Value.Split(',').Contains("PerMonitorV2", StringComparer.OrdinalIgnoreCase));
     }
 
     [Fact]

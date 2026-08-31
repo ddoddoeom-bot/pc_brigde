@@ -23,6 +23,38 @@ public sealed class ReleaseVersionScriptTests : IDisposable
     }
 
     [Fact]
+    public async Task Set_script_preserves_a_single_trailing_newline()
+    {
+        Directory.CreateDirectory(_root);
+        var versionProps = Path.Combine(_root, "Directory.Build.props");
+        await File.WriteAllTextAsync(versionProps, Props("0.9.0") + Environment.NewLine);
+        var script = Path.Combine(FindWorkspaceRoot(), "scripts", "set-release-version.ps1");
+
+        await RunPowerShellAsync(script, "-VersionProps", versionProps, "-Version", "1.0.0");
+
+        var contents = await File.ReadAllTextAsync(versionProps);
+        Assert.EndsWith(Environment.NewLine, contents, StringComparison.Ordinal);
+        Assert.False(contents.EndsWith(Environment.NewLine + Environment.NewLine, StringComparison.Ordinal));
+    }
+
+    [Fact]
+    public async Task Set_script_uses_the_repository_props_file_when_the_path_is_omitted()
+    {
+        var scriptsDirectory = Path.Combine(_root, "scripts");
+        Directory.CreateDirectory(scriptsDirectory);
+        var versionProps = Path.Combine(_root, "Directory.Build.props");
+        await File.WriteAllTextAsync(versionProps, Props("0.9.0") + Environment.NewLine);
+        var copiedScript = Path.Combine(scriptsDirectory, "set-release-version.ps1");
+        File.Copy(
+            Path.Combine(FindWorkspaceRoot(), "scripts", "set-release-version.ps1"),
+            copiedScript);
+
+        await RunPowerShellAsync(copiedScript, "-Version", "1.0.0");
+
+        AssertVersion(versionProps, "1.0.0");
+    }
+
+    [Fact]
     public async Task Set_script_rejects_non_three_part_or_prerelease_versions_without_mutating_props()
     {
         Directory.CreateDirectory(_root);
@@ -94,6 +126,40 @@ public sealed class ReleaseVersionScriptTests : IDisposable
             "-OutputRoot", _root);
 
         AssertVersion(versionProps, "1.2.3");
+    }
+
+    [Fact]
+    public async Task Combined_release_forwards_partner_center_identity_only_to_the_store_build()
+    {
+        Directory.CreateDirectory(_root);
+        var versionProps = Path.Combine(_root, "Directory.Build.props");
+        await File.WriteAllTextAsync(versionProps, Props("1.0.0"));
+        var portableProbe = Path.Combine(_root, "portable-probe.ps1");
+        var installerProbe = Path.Combine(_root, "installer-probe.ps1");
+        var storeProbe = Path.Combine(_root, "store-identity-probe.ps1");
+        await File.WriteAllTextAsync(portableProbe, ProbeScript(versionProps, "portable-version.txt"));
+        await File.WriteAllTextAsync(installerProbe, ProbeScript(versionProps, "installer-version.txt"));
+        await File.WriteAllTextAsync(storeProbe,
+            "param([string]$OutputRoot,[string]$PackageName,[string]$Publisher,[string]$PublisherDisplayName,[int]$StoreRevision,[switch]$StoreSubmission) " +
+            "Set-Content -LiteralPath (Join-Path $OutputRoot 'store-identity.txt') -Value \"$PackageName|$Publisher|$PublisherDisplayName|$StoreRevision|$StoreSubmission\" -NoNewline");
+        var script = Path.Combine(FindWorkspaceRoot(), "scripts", "publish-release.ps1");
+
+        await RunPowerShellAsync(
+            script,
+            "-VersionProps", versionProps,
+            "-PortableScript", portableProbe,
+            "-InstallerScript", installerProbe,
+            "-StoreScript", storeProbe,
+            "-OutputRoot", _root,
+            "-PackageName", "12345Ddoddoeom.PCBridge",
+            "-Publisher", "CN=01234567-89ab-cdef-0123-456789abcdef",
+            "-PublisherDisplayName", "Ddoddoeom",
+            "-StoreRevision", "9",
+            "-StoreSubmission");
+
+        Assert.Equal(
+            "12345Ddoddoeom.PCBridge|CN=01234567-89ab-cdef-0123-456789abcdef|Ddoddoeom|9|True",
+            await File.ReadAllTextAsync(Path.Combine(_root, "store-identity.txt")));
     }
 
     [Fact]

@@ -36,6 +36,7 @@ public sealed class StorePackageScriptTests : IDisposable
             "-PackageName", "12345Ddoddoeom.PCBridge",
             "-Publisher", "CN=01234567-89ab-cdef-0123-456789abcdef",
             "-PublisherDisplayName", "Ddoddoeom",
+            "-StoreRevision", "7",
             "-PublishedClientDirectory", published,
             "-MakeAppxPath", makeAppx);
 
@@ -44,7 +45,7 @@ public sealed class StorePackageScriptTests : IDisposable
         var identity = manifest.Root!.Elements().Single(element => element.Name.LocalName == "Identity");
         Assert.Equal("12345Ddoddoeom.PCBridge", identity.Attribute("Name")?.Value);
         Assert.Equal("CN=01234567-89ab-cdef-0123-456789abcdef", identity.Attribute("Publisher")?.Value);
-        Assert.Equal("1.0.0.0", identity.Attribute("Version")?.Value);
+        Assert.Equal("1.0.0.7", identity.Attribute("Version")?.Value);
         Assert.True(File.Exists(Path.Combine(_root, "PCBridge.msix")));
         Assert.True(File.Exists(Path.Combine(_root, "PCBridge.msix.sha256")));
     }

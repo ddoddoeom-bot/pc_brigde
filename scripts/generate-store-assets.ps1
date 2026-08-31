@@ -19,6 +19,7 @@ try {
         @{ Name = "StoreLogo.png"; Width = 50; Height = 50 },
         @{ Name = "Square44x44Logo.png"; Width = 44; Height = 44 },
         @{ Name = "Square150x150Logo.png"; Width = 150; Height = 150 },
+        @{ Name = "StoreListing300x300.png"; Width = 300; Height = 300 },
         @{ Name = "Wide310x150Logo.png"; Width = 310; Height = 150 }
     )) {
         $bitmap = [System.Drawing.Bitmap]::new($asset.Width, $asset.Height)

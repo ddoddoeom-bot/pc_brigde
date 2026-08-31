@@ -1,4 +1,5 @@
 using PcBridge.Client.P2p;
+using PcBridge.Client.Localization;
 using PcBridge.Core.Security;
 
 namespace PcBridge.Client.ViewModels;
@@ -9,10 +10,12 @@ public sealed class DeviceSelectionViewModel : ObservableObject
     private PeerPresenceState _presence = PeerPresenceState.Offline;
     private string? _errorMessage;
     private ConnectionSpaceRelation? _selectedRelation;
+    private readonly ILocalizationService _localization;
 
-    public DeviceSelectionViewModel(TrustedPeerProfile peer)
+    public DeviceSelectionViewModel(TrustedPeerProfile peer, ILocalizationService? localization = null)
     {
         Peer = peer ?? throw new ArgumentNullException(nameof(peer));
+        _localization = localization ?? LocalizationService.Current;
         _selectedRelation = peer.SpaceRelations?.FirstOrDefault();
     }
 
@@ -29,7 +32,7 @@ public sealed class DeviceSelectionViewModel : ObservableObject
         set
         {
             if (value is not null && !Relations.Contains(value))
-                throw new ArgumentException("상대 PC의 연결 공간 관계가 아닙니다.", nameof(value));
+                throw new ArgumentException(_localization["InvalidPeerRelation"], nameof(value));
             if (!SetProperty(ref _selectedRelation, value)) return;
             if (value is null) IsSelected = false;
             OnPropertyChanged(nameof(RelationText));
@@ -37,10 +40,10 @@ public sealed class DeviceSelectionViewModel : ObservableObject
         }
     }
     public string RelationText => SelectedRelation is null
-        ? "연결 공간 없음"
+        ? _localization["NoConnectionSpace"]
         : SelectedRelation.OwnerDeviceId == Peer.DeviceId
-            ? $"{SelectedRelation.SpaceName} · 호스트"
-            : $"{SelectedRelation.SpaceName} · 참여 장치";
+            ? $"{SelectedRelation.SpaceName} · {_localization["HostRole"]}"
+            : $"{SelectedRelation.SpaceName} · {_localization["ParticipantRole"]}";
     public PeerPresenceState Presence
     {
         get => _presence;
@@ -53,7 +56,8 @@ public sealed class DeviceSelectionViewModel : ObservableObject
             OnPropertyChanged(nameof(PresenceText));
         }
     }
-    public string PresenceText => IsOnline ? "온라인" : "오프라인";
+    public string PresenceText => IsOnline ? _localization["Online"] : _localization["Offline"];
+    public string SelectionAutomationName => _localization.Format("SelectDeviceA11yFormat", DisplayName);
     public string? ErrorMessage
     {
         get => _errorMessage;
@@ -69,5 +73,12 @@ public sealed class DeviceSelectionViewModel : ObservableObject
     {
         ErrorMessage = errorMessage;
         Presence = state;
+    }
+
+    public void RefreshLocalization()
+    {
+        OnPropertyChanged(nameof(RelationText));
+        OnPropertyChanged(nameof(PresenceText));
+        OnPropertyChanged(nameof(SelectionAutomationName));
     }
 }

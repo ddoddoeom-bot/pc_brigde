@@ -41,14 +41,14 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     private bool _receiveOnly;
     private bool _soundsEnabled = true;
     private bool _isP2pReady;
-    private string _statusMessage = "포터블 앱을 준비하고 있습니다.";
+    private string _statusMessage = string.Empty;
     private string _errorMessage = string.Empty;
     private Guid? _peerConnectionErrorDeviceId;
     private string? _peerConnectionErrorMessage;
     private string _pairingCodeInput = string.Empty;
     private string _ownedSpaceNameInput = $"{Environment.MachineName} 연결 공간";
-    private string _activePairingSummary = "연결 코드를 만들거나 입력하세요.";
-    private string _p2pStatus = "P2P: 잠김";
+    private string _activePairingSummary = string.Empty;
+    private string _p2pStatus = string.Empty;
     private PairingRequestViewModel? _selectedPairing;
     private TransferItemViewModel? _selectedIncoming;
     private TransferItemViewModel? _selectedHistory;
@@ -95,8 +95,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         _hostKey = HostKey.Validate(hostKey);
         _notifications = notifications;
         _localization = localization ?? throw new ArgumentNullException(nameof(localization));
+        Preparation = new PayloadPreparationViewModel(_localization);
+        ThemeOptions = ThemePalette.All.Select(palette => new ThemeOptionViewModel(palette, _localization)).ToArray();
+        _p2pStatus = _localization["P2pLocked"];
+        _activePairingSummary = _localization["ConnectPcHint"];
         if (!string.Equals(_paths.HostKey, _hostKey, StringComparison.Ordinal))
-            throw new ArgumentException("현재 PC의 호스트 경로가 일치하지 않습니다.", nameof(paths));
+            throw new ArgumentException(_localization["HostPathMismatch"], nameof(paths));
         _historyRepository = new LocalHistoryRepository(_paths.HistoryFile);
         _payloadPreparer = new PayloadPreparer(_paths);
         _vaultPepperProvider = new WindowsVaultPepperProvider();
@@ -105,10 +109,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             legacyState == LegacyProfileState.Claimable;
         _hasVault = File.Exists(_paths.VaultFile) || _needsLegacyMigration;
         _statusMessage = _needsLegacyMigration
-            ? "기존 장치 설정을 숫자 8자리 PIN으로 이 PC에 가져오세요."
+            ? _localization["ImportExistingDevice"]
             : _hasVault
-                ? "숫자 8자리 PIN으로 장치를 여세요."
-                : "이 PC를 먼저 등록하세요.";
+                ? _localization["OpenDeviceWithPin"]
+                : _localization["RegisterFirst"];
 
         RefreshCommand = new AsyncCommand(_ => RefreshAsync(), ReportCommandError, _ => IsUnlocked);
         CreateOwnedSpaceCommand = new AsyncCommand(
@@ -174,9 +178,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     public ObservableCollection<TransferItemViewModel> OutgoingTransfers { get; } = [];
     public ObservableCollection<TransferItemViewModel> ActiveTransfers { get; } = [];
     public ObservableCollection<TransferItemViewModel> History { get; } = [];
-    public PayloadPreparationViewModel Preparation { get; } = new();
-    public IReadOnlyList<ThemeOptionViewModel> ThemeOptions { get; } =
-        ThemePalette.All.Select(palette => new ThemeOptionViewModel(palette)).ToArray();
+    public PayloadPreparationViewModel Preparation { get; }
+    public IReadOnlyList<ThemeOptionViewModel> ThemeOptions { get; }
     public string VersionDisplayText => AppVersionInfo.GetDisplayText(
         typeof(AppVersionInfo).Assembly,
         _localization);
@@ -255,6 +258,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         }
     }
     public bool CanSendFiles => IsUnlocked && !ReceiveOnly;
+    public bool IsP2pReady => _isP2pReady;
     public bool CanCreatePairing => _profile?.OwnedSpace is not null;
     public bool HasOwnedSpace => _profile?.OwnedSpace is not null;
     public bool CanCreateOwnedSpace => IsUnlocked && !HasOwnedSpace && !string.IsNullOrWhiteSpace(OwnedSpaceNameInput);
@@ -316,8 +320,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     public PortablePaths RuntimePaths => _paths;
     public string OwnedSpaceName => _profile?.OwnedSpace?.Name ?? string.Empty;
     public string OwnedSpaceSummary => _profile?.OwnedSpace is null
-        ? "아직 이 PC가 관리하는 연결 공간이 없습니다."
-        : $"{_profile.OwnedSpace.Name} · 호스트";
+        ? _localization["NoOwnedSpace"]
+        : _localization.Format("OwnedSpaceSummaryFormat", _profile.OwnedSpace.Name);
     public string OwnedSpaceNameInput
     {
         get => _ownedSpaceNameInput;
@@ -333,6 +337,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     public string SelectedThemeName => ThemeOptions.FirstOrDefault(option => option.IsSelected)?.DisplayName
         ?? ThemePalette.Default.DisplayName;
     public int SelectedDestinationCount => Devices.Count(device => device.IsSelected && device.CanSelect);
+    public string SelectedDestinationCountText => _localization.Format("RecipientCountFormat", SelectedDestinationCount);
     public bool CanSelectAnyDestination => Devices.Any(device => device.CanSelect && !device.IsSelected);
     public bool CanClearDestinationSelection => Devices.Any(device => device.IsSelected);
     public string SelectedDestinationSummary
@@ -342,9 +347,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             var selected = Devices.Where(device => device.IsSelected && device.CanSelect).ToArray();
             return selected.Length switch
             {
-                0 => "받을 PC를 선택하세요.",
+                0 => _localization["SelectRecipientsSummary"],
                 1 => $"{selected[0].DisplayName} · {selected[0].SelectedRelation!.SpaceName}",
-                _ => $"{selected[0].DisplayName} 외 {selected.Length - 1}대"
+                _ => _localization.Format("MultipleRecipientsSummaryFormat", selected[0].DisplayName, selected.Length - 1)
             };
         }
     }
@@ -361,7 +366,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             catch (Exception exception)
             {
                 ErrorMessage = FriendlyMessage(exception);
-                P2pStatus = "P2P: 오류";
+                P2pStatus = _localization["P2pError"];
             }
         }
     }
@@ -374,17 +379,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         ClearMessages();
         if (string.IsNullOrWhiteSpace(displayName))
         {
-            ErrorMessage = "PC 이름을 입력하세요.";
+            ErrorMessage = _localization["PcNameRequired"];
             return;
         }
         if (!IsEightDigitPin(pin))
         {
-            ErrorMessage = "PIN은 숫자 8자리로 입력하세요.";
+            ErrorMessage = _localization["PinMustBeEightDigits"];
             return;
         }
         if (pin != pinConfirmation)
         {
-            ErrorMessage = "PIN 확인이 일치하지 않습니다.";
+            ErrorMessage = _localization["PinConfirmationMismatch"];
             return;
         }
 
@@ -433,7 +438,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         ClearMessages();
         if (!IsEightDigitPin(pin))
         {
-            ErrorMessage = "PIN은 숫자 8자리로 입력하세요.";
+            ErrorMessage = _localization["PinMustBeEightDigits"];
             return;
         }
         if (_pinLockedUntil is not null && DateTimeOffset.UtcNow < _pinLockedUntil)
@@ -467,7 +472,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
                 !string.Equals(unlocked.BoundHostKey, _hostKey, StringComparison.Ordinal))
             {
                 throw new InvalidOperationException(
-                    "다른 PC의 장치 설정입니다. 이 PC를 새 장치로 등록하세요.");
+                    _localization["DifferentPcSettings"]);
             }
             var hostBindingAdded = unlocked.BoundHostKey is null;
             if (hostBindingAdded) unlocked = unlocked with { BoundHostKey = _hostKey };
@@ -510,7 +515,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         catch (Exception exception)
         {
             ErrorMessage = FriendlyMessage(exception);
-            P2pStatus = "P2P: 오류";
+            P2pStatus = _localization["P2pError"];
         }
         finally
         {
@@ -523,7 +528,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         ClearMessages();
         if (_profile is null)
         {
-            ErrorMessage = "잠금을 먼저 해제하세요.";
+            ErrorMessage = _localization["UnlockRequired"];
             return;
         }
 
@@ -534,7 +539,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             await PersistProfileAsync();
             if (_isP2pReady) _session?.ApplyOwnedSpace(_profile.OwnedSpace!);
             RaiseProfileProperties();
-            StatusMessage = $"{_profile.OwnedSpace!.Name}을 만들었습니다. 이제 게스트 초대 코드를 만들 수 있습니다.";
+            StatusMessage = _localization.Format("OwnedSpaceCreatedFormat", _profile.OwnedSpace!.Name);
         }
         catch (Exception exception)
         {
@@ -560,25 +565,25 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         ClearMessages();
         if (_transfers is null || _profile is null)
         {
-            ErrorMessage = "P2P 연결 엔진이 준비되지 않았습니다.";
+            ErrorMessage = _localization["P2pEngineNotReady"];
             return;
         }
         if (ReceiveOnly)
         {
-            ErrorMessage = "이 장치는 수신 전용이라 파일을 보낼 수 없습니다.";
+            ErrorMessage = _localization["ReceiveOnlySendBlocked"];
             return;
         }
         var recipients = Devices.Where(device => device.IsSelected && device.IsOnline).ToArray();
         if (recipients.Length == 0)
         {
-            ErrorMessage = "온라인인 받을 PC를 한 대 이상 선택하세요.";
+            ErrorMessage = _localization["SelectOnlineRecipient"];
             return;
         }
 
         IsBusy = true;
         try
         {
-            StatusMessage = "전송 파일 준비 중 · 1/1";
+            StatusMessage = _localization["PreparingTransfer"];
             Preparation.Begin(1, 1);
             var progress = new Progress<PayloadPreparationProgress>(Preparation.Update);
             var payload = await _payloadPreparer.PrepareAsync(paths, progress);
@@ -590,7 +595,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
                 try
                 {
                     var relation = recipients[index].SelectedRelation
-                        ?? throw new InvalidOperationException("선택한 PC와 연결 공간 관계가 없습니다.");
+                        ?? throw new InvalidOperationException(_localization["RecipientRelationMissing"]);
                     var handle = await _transfers.OfferAsync(recipients[index].Peer, relation, payload);
                     var item = new TransferItemViewModel(
                         handle.TransferId,
@@ -598,9 +603,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
                         recipients[index].Peer,
                         false,
                         DateTimeOffset.UtcNow,
-                        "상대방 수락 대기",
+                        _localization["RemoteAcceptancePending"],
                         relation.SpaceName,
-                        P2pTransferStatus.WaitingForAcceptance);
+                        P2pTransferStatus.WaitingForAcceptance,
+                        localization: _localization);
                     OutgoingTransfers.Insert(0, item);
                     offeredCount++;
                 }
@@ -611,13 +617,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             }
             if (offeredCount == 0)
             {
-                ErrorMessage = $"전송 요청을 보내지 못했습니다. {string.Join(" / ", failedRecipients)}";
+                ErrorMessage = _localization.Format("SendRequestsFailedFormat", string.Join(" / ", failedRecipients));
             }
             else
             {
                 StatusMessage = failedRecipients.Count == 0
-                    ? $"{offeredCount}대에 전송 요청을 보냈습니다. 상대방의 받기를 기다립니다."
-                    : $"{offeredCount}대에 요청을 보냈고 {failedRecipients.Count}대는 실패했습니다.";
+                    ? _localization.Format("SendRequestsSentFormat", offeredCount)
+                    : _localization.Format("SendRequestsPartialFormat", offeredCount, failedRecipients.Count);
                 if (failedRecipients.Count > 0)
                     ErrorMessage = string.Join(" / ", failedRecipients);
             }
@@ -640,7 +646,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         {
             await _historyRepository.DeleteAllAsync();
             History.Clear();
-            StatusMessage = "이 PC의 전송 기록을 모두 삭제했습니다. 실제 파일은 유지됩니다.";
+            StatusMessage = _localization["HistoryDeleted"];
         }
         catch (Exception exception)
         {
@@ -658,7 +664,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             catch (Exception exception) { device.ApplyPresence(PeerPresenceState.DirectConnectionFailed, exception.Message); }
         }
         await LoadHistoryAsync();
-        StatusMessage = "신뢰 PC의 연결 상태를 새로 확인했습니다.";
+        StatusMessage = _localization["PeersRefreshed"];
     }
 
     public async Task ResetPortableDeviceAsync()
@@ -687,13 +693,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             }
             HasVault = false;
             NeedsLegacyMigration = false;
-            StatusMessage = "이 PC의 장치 인증정보와 기록을 초기화했습니다. 다운로드 파일은 유지됩니다.";
+            StatusMessage = _localization["ResetCompleted"];
         }
         catch (Exception exception)
         {
             HasVault = File.Exists(_paths.VaultFile);
             ErrorMessage = FriendlyMessage(exception);
-            StatusMessage = "이 PC 초기화를 완료하지 못했습니다.";
+            StatusMessage = _localization["ResetFailed"];
         }
         finally
         {
@@ -742,7 +748,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         ObjectDisposedException.ThrowIf(_disposed, this);
         if (_windowHandle == nint.Zero)
         {
-            StatusMessage = "창 초기화를 기다리는 중입니다.";
+            StatusMessage = _localization["WindowInitializing"];
             return;
         }
 
@@ -752,11 +758,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             await DisposeP2pCoreAsync();
             ObjectDisposedException.ThrowIf(_disposed, this);
             _isP2pReady = false;
+            OnPropertyChanged(nameof(IsP2pReady));
             RaiseCommandStates();
             Devices.Clear();
             foreach (var peer in profile.TrustedPeers?.Values ?? [])
             {
-                Devices.Add(new DeviceSelectionViewModel(peer));
+                Devices.Add(new DeviceSelectionViewModel(peer, _localization));
             }
             _notifications ??= new NotificationService();
             _notifications.SoundsEnabled = profile.SoundsEnabled;
@@ -790,16 +797,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
                 _transfers.BackgroundError += OnTransferBackgroundError;
                 _runtime = new P2pRuntimeController(_transfers, _session);
 
-                P2pStatus = "P2P: 연결 중";
-                StatusMessage = "신호 서비스에 장치 정보를 등록하고 있습니다.";
+                P2pStatus = _localization["P2pConnecting"];
+                StatusMessage = _localization["RegisteringSignalService"];
                 await _session.StartAsync(profile, _windowHandle);
                 if (_profile?.OwnedSpace is not null)
                     _session.ApplyOwnedSpace(_profile.OwnedSpace);
                 await LoadHistoryAsync();
                 _isP2pReady = true;
+                OnPropertyChanged(nameof(IsP2pReady));
                 RaiseCommandStates();
-                P2pStatus = "P2P: 연결됨";
-                StatusMessage = $"{profile.DisplayName} · 파일 전송 준비 완료";
+                P2pStatus = _localization["P2pConnected"];
+                StatusMessage = _localization.Format("ReadyForTransferFormat", profile.DisplayName);
                 OnPropertyChanged(nameof(DeviceDisplayName));
                 OnPropertyChanged(nameof(SignalServiceUrl));
             }
@@ -838,6 +846,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     private async Task DisposeP2pCoreAsync()
     {
         _isP2pReady = false;
+        OnPropertyChanged(nameof(IsP2pReady));
         CreatePairingCommand.RaiseCanExecuteChanged();
         JoinPairingCommand.RaiseCanExecuteChanged();
         var transfers = _transfers;
@@ -877,8 +886,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         try
         {
             var pairing = await _session.CreatePairingAsync();
-            ActivePairingSummary = $"연결 코드 {pairing.Code} · 10분 안에 다른 PC에서 입력하세요.";
-            StatusMessage = $"연결 코드 {pairing.Code}를 만들었습니다. 상대 PC의 연결을 기다립니다.";
+            ActivePairingSummary = _localization.Format("ConnectionCodeReadyFormat", pairing.Code);
+            StatusMessage = _localization.Format("ConnectionCodeCreatedFormat", pairing.Code);
         }
         catch (Exception exception)
         {
@@ -893,7 +902,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         try
         {
             var pairing = await _session.JoinPairingAsync(PairingCodeInput);
-            ActivePairingSummary = $"연결 코드 {pairing.Code} · 상대 PC의 승인을 기다립니다.";
+            ActivePairingSummary = _localization.Format("ConnectionCodeApprovalFormat", pairing.Code);
             PairingCodeInput = string.Empty;
         }
         catch (Exception exception)
@@ -906,7 +915,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     {
         if (_session is null || SelectedPairing is null) return;
         await _session.ApprovePairingAsync(SelectedPairing.RequestId);
-        SelectedPairing.Status = "승인 완료";
+        SelectedPairing.Status = _localization["ApprovalCompleted"];
         SelectedPairing = null;
     }
 
@@ -914,7 +923,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     {
         if (_session is null || SelectedPairing is null) return;
         await _session.RejectPairingAsync(SelectedPairing.RequestId);
-        SelectedPairing.Status = "거절됨";
+        SelectedPairing.Status = _localization["Rejected"];
         SelectedPairing = null;
     }
 
@@ -952,8 +961,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         _profile = _profile with { ReceiveOnly = ReceiveOnly, SoundsEnabled = SoundsEnabled };
         await PersistProfileAsync();
         StatusMessage = ReceiveOnly
-            ? "설정을 저장했습니다. 이 PC에서는 보내기가 차단되고 받기만 가능합니다."
-            : "전송 권한과 알림음 설정을 저장했습니다.";
+            ? _localization["ReceiveOnlySettingsSaved"]
+            : _localization["SettingsSaved"];
     }
 
     private async Task SelectThemeAsync(ThemeOptionViewModel? option)
@@ -967,13 +976,13 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
             ApplyTheme(option.Key);
             _profile = _profile with { ThemeKey = option.Key };
             await PersistProfileAsync();
-            StatusMessage = $"테마 컬러를 {option.DisplayName}(으)로 변경했습니다.";
+            StatusMessage = _localization.Format("ThemeChangedFormat", option.DisplayName);
         }
         catch (Exception exception)
         {
             _profile = previousProfile;
             ApplyTheme(previousKey);
-            ErrorMessage = $"테마를 저장하지 못했습니다. {FriendlyMessage(exception)}";
+            ErrorMessage = _localization.Format("ThemeSaveFailedFormat", FriendlyMessage(exception));
         }
     }
 
@@ -988,9 +997,10 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         OnPropertyChanged(nameof(IsKorean));
         OnPropertyChanged(nameof(IsEnglish));
         OnPropertyChanged(nameof(VersionDisplayText));
+        RefreshLocalizedChildren();
         StatusMessage = normalized == PortableProfileMigrator.KoreanCultureName
-            ? "언어를 한국어로 변경했습니다."
-            : "Language changed to English.";
+            ? _localization["LanguageChangedKorean"]
+            : _localization["LanguageChangedEnglish"];
     }
 
     private void ApplyCulture(string? cultureName)
@@ -1000,6 +1010,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         OnPropertyChanged(nameof(IsKorean));
         OnPropertyChanged(nameof(IsEnglish));
         OnPropertyChanged(nameof(VersionDisplayText));
+        RefreshLocalizedChildren();
     }
 
     private void ApplyTheme(string? key)
@@ -1021,7 +1032,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         ClearMessages();
         if (_profile is null)
         {
-            ErrorMessage = "잠금을 먼저 해제하세요.";
+            ErrorMessage = _localization["UnlockRequired"];
             return;
         }
 
@@ -1054,17 +1065,17 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         IncomingTransfers.Clear();
         OutgoingTransfers.Clear();
         ActiveTransfers.Clear();
-        P2pStatus = "P2P: 잠김";
-        StatusMessage = "장치를 잠갔습니다.";
+        P2pStatus = _localization["P2pLocked"];
+        StatusMessage = _localization["DeviceLocked"];
     }
 
     private void OnPairingRequested(object? sender, PairingRequestedEventArgs args) => OnUi(() =>
     {
-        var item = new PairingRequestViewModel(args);
+        var item = new PairingRequestViewModel(args, _localization);
         Pairings.Insert(0, item);
         SelectedPairing = item;
-        ActivePairingSummary = $"{args.RemoteDisplayName} · 확인번호 {args.VerificationNumber}";
-        StatusMessage = $"{args.SpaceName} 참여 요청입니다. 상대 PC 이름과 확인번호를 확인하세요.";
+        ActivePairingSummary = _localization.Format("IncomingPairingSummaryFormat", args.RemoteDisplayName, args.VerificationNumber);
+        StatusMessage = _localization.Format("IncomingPairingStatusFormat", args.SpaceName);
     });
 
     private void OnPairingUpdated(object? sender, PairingUpdatedEventArgs args) => OnUi(() =>
@@ -1072,8 +1083,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         var item = Pairings.FirstOrDefault(pairing => pairing.RequestId == args.RequestId);
         if (item is not null) item.Status = PairingStatusText(args.State);
         if (!string.IsNullOrWhiteSpace(args.VerificationNumber))
-            ActivePairingSummary = $"확인번호 {args.VerificationNumber} · {PairingStatusText(args.State)}";
-        if (!string.IsNullOrWhiteSpace(args.ErrorMessage)) ErrorMessage = args.ErrorMessage;
+            ActivePairingSummary = _localization.Format("VerificationSummaryFormat", args.VerificationNumber, PairingStatusText(args.State));
+        if (!string.IsNullOrWhiteSpace(args.ErrorMessage)) ErrorMessage = FriendlyText(args.ErrorMessage);
     });
 
     private void OnPeerPresenceChanged(object? sender, PeerPresenceChangedEventArgs args) => OnUi(() =>
@@ -1082,7 +1093,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         device?.ApplyPresence(args.State, args.ErrorMessage);
         if (args.State == PeerPresenceState.DirectConnectionFailed)
         {
-            var message = $"{args.Peer.DisplayName}: {args.ErrorMessage}";
+            var message = $"{args.Peer.DisplayName}: {FriendlyText(args.ErrorMessage)}";
             ErrorMessage = message;
             _peerConnectionErrorDeviceId = args.Peer.DeviceId;
             _peerConnectionErrorMessage = message;
@@ -1105,8 +1116,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         RaiseProfileProperties();
         if (newlyTrustedPeer is not null)
         {
-            ActivePairingSummary = $"{newlyTrustedPeer.DisplayName} · 연결 완료";
-            StatusMessage = $"{newlyTrustedPeer.DisplayName}을 신뢰 장치로 등록했습니다.";
+            ActivePairingSummary = _localization.Format("PeerConnectedSummaryFormat", newlyTrustedPeer.DisplayName);
+            StatusMessage = _localization.Format("PeerTrustedFormat", newlyTrustedPeer.DisplayName);
         }
         _ = PersistProfileSafelyAsync();
     });
@@ -1114,12 +1125,12 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     private void OnIncomingTransferRequested(object? sender, IncomingTransferRequestedEventArgs args) => OnUi(() =>
     {
         if (IncomingTransfers.Any(item => item.Id == args.Offer.TransferId)) return;
-        IncomingTransfers.Insert(0, TransferItemViewModel.FromIncoming(args.Offer, args.Peer));
+        IncomingTransfers.Insert(0, TransferItemViewModel.FromIncoming(args.Offer, args.Peer, _localization));
         _notifications?.Show(
-            "새 파일 전송 요청",
-            $"{args.Peer.DisplayName}에서 {args.Offer.Manifest.PayloadName}을 보내려고 합니다.",
+            _localization["NewTransferRequestTitle"],
+            _localization.Format("NewTransferRequestBodyFormat", args.Peer.DisplayName, args.Offer.Manifest.PayloadName),
             BridgeNotificationKind.Request);
-        StatusMessage = "자동 다운로드하지 않았습니다. 받기 또는 거절을 선택하세요.";
+        StatusMessage = _localization["NoAutoDownloadStatus"];
     });
 
     private void OnTransferChanged(object? sender, P2pTransferChangedEventArgs args) => OnUi(() =>
@@ -1129,11 +1140,11 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         if (item is not null && args.Status == P2pTransferStatus.Accepted && !ActiveTransfers.Contains(item))
             ActiveTransfers.Insert(0, item);
         if (args.Status == P2pTransferStatus.Accepted && args.Direction == "Send")
-            _notifications?.Show("상대방이 파일을 수락했습니다.", $"{args.Peer.DisplayName}에서 받기를 시작합니다.", BridgeNotificationKind.Accepted);
+            _notifications?.Show(_localization["RemoteAcceptedTitle"], _localization.Format("RemoteAcceptedBodyFormat", args.Peer.DisplayName), BridgeNotificationKind.Accepted);
         if (args.Status == P2pTransferStatus.Completed)
-            _notifications?.Show("파일 전송 완료", $"{args.Peer.DisplayName}과의 파일 전송이 완료됐습니다.", BridgeNotificationKind.Completed);
+            _notifications?.Show(_localization["TransferCompleted"], _localization.Format("TransferCompletedBodyFormat", args.Peer.DisplayName), BridgeNotificationKind.Completed);
         if (args.Status == P2pTransferStatus.Failed)
-            _notifications?.Show("파일 전송 실패", args.ErrorMessage ?? "파일 전송에 실패했습니다.", BridgeNotificationKind.Error);
+            _notifications?.Show(_localization["TransferFailed"], args.ErrorMessage ?? _localization["TransferFailedDefault"], BridgeNotificationKind.Error);
         if (args.Status is P2pTransferStatus.Completed or P2pTransferStatus.Rejected or P2pTransferStatus.Cancelled or P2pTransferStatus.Failed)
         {
             if (item is not null) ActiveTransfers.Remove(item);
@@ -1142,7 +1153,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     });
 
     private void OnTransferBackgroundError(object? sender, P2pBackgroundErrorEventArgs args) =>
-        OnUi(() => ErrorMessage = args.Message);
+        OnUi(() => ErrorMessage = FriendlyText(args.Message));
 
     private TransferItemViewModel? FindTransfer(Guid id) =>
         IncomingTransfers.Concat(OutgoingTransfers).Concat(ActiveTransfers).FirstOrDefault(item => item.Id == id);
@@ -1153,7 +1164,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         Devices.Clear();
         foreach (var peer in profile.TrustedPeers?.Values ?? [])
         {
-            var item = new DeviceSelectionViewModel(peer);
+            var item = new DeviceSelectionViewModel(peer, _localization);
             if (old.TryGetValue(peer.DeviceId, out var existing))
                 item.ApplyPresence(existing.Presence, existing.ErrorMessage);
             Devices.Add(item);
@@ -1214,6 +1225,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     private void RaiseDestinationSelectionProperties()
     {
         OnPropertyChanged(nameof(SelectedDestinationCount));
+        OnPropertyChanged(nameof(SelectedDestinationCountText));
         OnPropertyChanged(nameof(SelectedDestinationSummary));
         OnPropertyChanged(nameof(CanSelectAnyDestination));
         OnPropertyChanged(nameof(CanClearDestinationSelection));
@@ -1229,8 +1241,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         foreach (var entry in entries.OrderByDescending(item => item.StartedAtUtc))
         {
             var peer = _profile.TrustedPeers?.GetValueOrDefault(entry.PeerDeviceId)
-                ?? new TrustedPeerProfile(entry.PeerDeviceId, entry.PeerDisplayName, "기록된 PC", "", "");
-            History.Add(TransferItemViewModel.FromHistory(entry, peer));
+                ?? new TrustedPeerProfile(entry.PeerDeviceId, entry.PeerDisplayName, _localization["RecordedPc"], "", "");
+            History.Add(TransferItemViewModel.FromHistory(entry, peer, _localization));
         }
     }
 
@@ -1249,7 +1261,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     private Task PersistProfileAsync()
     {
         if (_profile is null || _profilePersistence is null)
-            throw new InvalidOperationException("잠금 해제된 프로필이 없습니다.");
+            throw new InvalidOperationException(_localization["UnlockedProfileMissing"]);
         return _profilePersistence.EnqueueAsync(_profile);
     }
 
@@ -1263,6 +1275,23 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
 
     private Task FlushProfilePersistenceAsync() =>
         _profilePersistence?.FlushAsync() ?? Task.CompletedTask;
+
+    private void RefreshLocalizedChildren()
+    {
+        foreach (var device in Devices) device.RefreshLocalization();
+        foreach (var option in ThemeOptions) option.RefreshLocalization();
+        foreach (var space in JoinedSpaces) space.RefreshLocalization();
+        foreach (var transfer in IncomingTransfers
+                     .Concat(OutgoingTransfers)
+                     .Concat(ActiveTransfers)
+                     .Concat(History)
+                     .Distinct())
+            transfer.RefreshLocalization();
+        Preparation.RefreshLocalization();
+        OnPropertyChanged(nameof(OwnedSpaceSummary));
+        OnPropertyChanged(nameof(SelectedDestinationSummary));
+        OnPropertyChanged(nameof(SelectedDestinationCountText));
+    }
 
     private void OpenDownloadFolder()
     {
@@ -1305,7 +1334,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     {
         JoinedSpaces.Clear();
         foreach (var space in (_profile?.JoinedSpaces?.Values ?? []).OrderBy(item => item.Name))
-            JoinedSpaces.Add(new ConnectionSpaceViewModel(space, isOwned: false));
+            JoinedSpaces.Add(new ConnectionSpaceViewModel(space, isOwned: false, _localization));
 
         OwnedSpaceGuests.Clear();
         var ownedSpaceId = _profile?.OwnedSpace?.SpaceId;
@@ -1326,27 +1355,35 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     private static bool IsEightDigitPin(string pin) =>
         pin?.Length == 8 && pin.All(char.IsDigit);
 
-    private static string PairingStatusText(PairingState state) => state switch
+    private string PairingStatusText(PairingState state) => state switch
     {
-        PairingState.CodeReady => "코드 입력 대기",
-        PairingState.Connecting => "연결 중",
-        PairingState.WaitingForApproval => "승인 대기",
-        PairingState.WaitingForRemoteApproval => "상대 승인 대기",
-        PairingState.Approved => "연결 완료",
-        PairingState.Rejected => "거절됨",
-        _ => "연결 실패"
+        PairingState.CodeReady => _localization["PairingCodeReady"],
+        PairingState.Connecting => _localization["PairingConnecting"],
+        PairingState.WaitingForApproval => _localization["PairingApprovalPending"],
+        PairingState.WaitingForRemoteApproval => _localization["PairingRemoteApprovalPending"],
+        PairingState.Approved => _localization["PairingConnected"],
+        PairingState.Rejected => _localization["Rejected"],
+        _ => _localization["PairingFailed"]
     };
 
-    private static string FriendlyMessage(Exception exception) => exception switch
+    private string FriendlyMessage(Exception exception) => exception switch
     {
-        FileNotFoundException => exception.Message,
-        IOException => exception.Message,
-        UnauthorizedAccessException => "파일 또는 폴더에 접근할 권한이 없습니다. 저장 경로와 파일 사용 상태를 확인하세요.",
-        InvalidDataException => exception.Message,
-        InvalidOperationException => exception.Message,
-        ArgumentException => exception.Message,
-        _ => "작업을 완료하지 못했습니다. P2P 연결 상태를 확인하고 다시 시도하세요."
+        FileNotFoundException => FriendlyText(exception.Message),
+        IOException => FriendlyText(exception.Message),
+        UnauthorizedAccessException => _localization["UnauthorizedFileAccess"],
+        InvalidDataException => FriendlyText(exception.Message),
+        InvalidOperationException => FriendlyText(exception.Message),
+        ArgumentException => FriendlyText(exception.Message),
+        _ => _localization["GenericOperationFailed"]
     };
+
+    private string FriendlyText(string? message)
+    {
+        if (string.IsNullOrWhiteSpace(message)) return _localization["GenericOperationFailed"];
+        if (IsEnglish && message.Any(character => character is >= '\uac00' and <= '\ud7a3'))
+            return _localization["GenericOperationFailed"];
+        return message;
+    }
 
     private static void OnUi(Action action)
     {

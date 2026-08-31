@@ -1,10 +1,13 @@
+using PcBridge.Client.Localization;
 using PcBridge.Client.P2p;
 
 namespace PcBridge.Client.ViewModels;
 
-public sealed class PairingRequestViewModel(PairingRequestedEventArgs request) : ObservableObject
+public sealed class PairingRequestViewModel(
+    PairingRequestedEventArgs request,
+    ILocalizationService? localization = null) : ObservableObject
 {
-    private string _status = "승인 대기";
+    private string _status = (localization ?? LocalizationService.Current)["PairingApprovalPending"];
 
     public Guid RequestId => request.RequestId;
     public string ConnectionId => request.ConnectionId;

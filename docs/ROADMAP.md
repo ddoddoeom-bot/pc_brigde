@@ -4,7 +4,7 @@
 
 ## 현재 상태
 
-**v1.0.0 Microsoft Store 출시 후보 구현 진행 중 — v0.9 P2P 기준선 보존**
+**v1.0.0 로컬 출시 후보 구현·자동 검증 완료 — 외부 출시 게이트 대기**
 
 시안 1의 카드 전체 다중 선택, 전체 선택·전체 해제, 명시적 선택 요약과 P2P 전용 규칙을 유지한다. v0.8의 채널 결합 인증과 v0.9의 온라인 복구 상태 정리를 1.0의 호환 기준선으로 삼는다. 기존 Vault·PIN·신뢰 PC·연결 공간·기록과 전송 프로토콜은 바꾸지 않는다. 1.0은 명시적 버전 관리, 한국어·영어 UI, 일반 사용자의 연결 용어 단순화, Microsoft Store MSIX, 법무·지원·목록 자료와 출시 증거를 추가한다. 신뢰 코드서명, WACK, 두 물리 PC의 장시간 전송·네트워크 단절과 Partner Center 인증은 통과 전까지 출시 차단으로 유지한다.
 
@@ -28,6 +28,7 @@
 - v1.0 Store 명세: `docs/superpowers/specs/2026-08-31-pc-bridge-v1-store-release-design.md`
 - v1.0 실행 계획: `docs/superpowers/plans/2026-08-31-pc-bridge-v1-store-release.md`
 - v1.0 출시 증거: `docs/release/V1_RELEASE_EVIDENCE.md`
+- 버전 관리와 출시 절차: `docs/release/VERSIONING_AND_RELEASE_PROCESS.md`
 
 ## 상업 출시 방향 — 현재 저장소에서 진행
 
@@ -46,14 +47,17 @@
 
 ### 로컬 구현
 
-- [ ] 제품 버전을 명시적 `1.0.0` 단일 원본으로 전환
-- [ ] 한국어·영어 런타임 전환과 기존 프로필 호환 저장
-- [ ] 일반 UI의 호스트·게스트·연결 공간 용어를 `연결된 PC` 중심으로 단순화
-- [ ] Portable·MSI·MSIX가 같은 제품 버전으로 재현 가능하게 빌드
-- [ ] MSIX full-trust 패키지와 Store 제출용 식별자 검증
-- [ ] 개인정보처리방침·이용약관·OSS·지원·Store 목록 원고 작성
-- [ ] 실제 UI 스크린샷과 Store asset 규격 검증
-- [ ] WACK, 전체 자동 테스트, UI 렌더, 보안·비밀정보·해시 검증
+- [x] 제품 버전을 명시적 `1.0.0` 단일 원본으로 전환
+- [x] 한국어·영어 런타임 전환과 기존 프로필 호환 저장
+- [x] 일반 UI의 호스트·게스트·연결 공간 용어를 `연결된 PC` 중심으로 단순화
+- [x] Portable·MSI·MSIX가 같은 제품 버전으로 재현 가능하게 빌드
+- [x] MSIX full-trust 패키지와 Store 제출용 식별자 검증
+- [x] 개인정보처리방침·이용약관·OSS·지원·Store 목록 원고 작성
+- [x] 실제 UI 스크린샷과 Store asset 규격 검증
+- [ ] 최종 MSIX WACK 재검사; 직전 후보 전체 PASS, 최종 실행은 관리자 권한 상승 취소로 차단
+- [x] 전체 자동 테스트, UI 렌더, 보안·비밀정보·SBOM·해시 검증
+
+로컬 검증은 294개 자동 테스트, 경고 0 Release 빌드, 한국어·영어 14개 실제 WPF 캡처와 산출물 구조·버전·SBOM·SHA-256 검증을 포함한다. 직전 개발 MSIX의 WACK 전체 판정은 PASS였고 선택 blocked-executable 검사만 `ShellExecute` 때문에 FAIL이었다. 최종 MSIX보다 보고서가 오래됐으므로 관리자 권한으로 재검사하기 전에는 최종 WACK PASS로 판정하지 않는다.
 
 ### 물리 PC 출시 게이트
 

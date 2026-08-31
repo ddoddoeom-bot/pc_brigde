@@ -4,6 +4,8 @@ param(
     [string]$PackageName = "PCBridge.Development",
     [string]$Publisher = "CN=PCBridgeDevelopment",
     [string]$PublisherDisplayName = "PC Bridge Development",
+    [ValidateRange(0, 65535)]
+    [int]$StoreRevision = 0,
     [string]$VersionProps,
     [string]$PublishedClientDirectory,
     [string]$MakeAppxPath,
@@ -34,7 +36,11 @@ if ($Publisher -notmatch '^CN=.+') { throw "Publisher는 Partner Center의 CN �
 $productNode = $versionDocument.SelectSingleNode("/Project/PropertyGroup/PcBridgeVersion")
 $productVersion = if ($null -eq $productNode) { $null } else { $productNode.InnerText.Trim() }
 if ($productVersion -notmatch '^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$') { throw "PcBridgeVersion이 올바르지 않습니다." }
-$packageVersion = "$productVersion.0"
+$productVersionParts = $productVersion.Split('.') | ForEach-Object { [int]$_ }
+if (($productVersionParts | Where-Object { $_ -gt 65535 }).Count -gt 0) {
+    throw "MSIX 버전의 각 숫자는 65535 이하여야 합니다: $productVersion"
+}
+$packageVersion = "$productVersion.$StoreRevision"
 
 $stage = Join-Path $resolvedOutputRoot ".pcbridge-store-stage"
 $publish = Join-Path $resolvedOutputRoot ".pcbridge-store-publish"

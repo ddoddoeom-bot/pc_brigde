@@ -1,17 +1,27 @@
+using PcBridge.Client.Localization;
 using PcBridge.Client.Services;
 
 namespace PcBridge.Client.ViewModels;
 
 public sealed class PayloadPreparationViewModel : ObservableObject
 {
+    private readonly ILocalizationService _localization;
     private bool _isVisible;
     private bool _isIndeterminate = true;
-    private string _title = "보낼 항목 확인 중";
+    private string _title;
     private string _currentItem = string.Empty;
     private int _percent;
-    private string _bytesText = "용량 계산 중";
-    private string _fileCountText = "파일 확인 중";
+    private string _bytesText;
+    private string _fileCountText;
     private string _recipientText = string.Empty;
+
+    public PayloadPreparationViewModel(ILocalizationService? localization = null)
+    {
+        _localization = localization ?? LocalizationService.Current;
+        _title = _localization["InspectingItems"];
+        _bytesText = _localization["CalculatingSize"];
+        _fileCountText = _localization["InspectingFiles"];
+    }
 
     public bool IsVisible { get => _isVisible; private set => SetProperty(ref _isVisible, value); }
     public bool IsIndeterminate { get => _isIndeterminate; private set => SetProperty(ref _isIndeterminate, value); }
@@ -24,12 +34,12 @@ public sealed class PayloadPreparationViewModel : ObservableObject
 
     public void Begin(int recipientIndex, int recipientCount)
     {
-        Title = "보낼 항목 확인 중";
-        CurrentItem = "파일 목록과 용량을 계산하고 있습니다.";
+        Title = _localization["InspectingItems"];
+        CurrentItem = _localization["CalculatingFilesAndSize"];
         Percent = 0;
-        BytesText = "용량 계산 중";
-        FileCountText = "파일 확인 중";
-        RecipientText = $"받는 PC {recipientIndex:N0}/{recipientCount:N0}";
+        BytesText = _localization["CalculatingSize"];
+        FileCountText = _localization["InspectingFiles"];
+        RecipientText = _localization.Format("RecipientProgressFormat", recipientIndex, recipientCount);
         IsIndeterminate = true;
         IsVisible = true;
     }
@@ -39,24 +49,34 @@ public sealed class PayloadPreparationViewModel : ObservableObject
         ArgumentNullException.ThrowIfNull(progress);
         Title = progress.Stage switch
         {
-            PayloadPreparationStage.Scanning => "보낼 항목 확인 중",
-            PayloadPreparationStage.Compressing => "ZIP 압축 중",
-            PayloadPreparationStage.Verifying => "무결성 확인 중",
-            PayloadPreparationStage.Completed => "전송 요청 준비 완료",
+            PayloadPreparationStage.Scanning => _localization["InspectingItems"],
+            PayloadPreparationStage.Compressing => _localization["CompressingZip"],
+            PayloadPreparationStage.Verifying => _localization["VerifyingIntegrity"],
+            PayloadPreparationStage.Completed => _localization["TransferRequestReady"],
             _ => Title
         };
         CurrentItem = string.IsNullOrWhiteSpace(progress.CurrentItem)
-            ? "파일을 준비하고 있습니다."
+            ? _localization["PreparingFiles"]
             : progress.CurrentItem;
         Percent = progress.Percent;
         BytesText = progress.TotalBytes > 0
             ? $"{PayloadPreparer.FormatBytes(progress.ProcessedBytes)} / {PayloadPreparer.FormatBytes(progress.TotalBytes)}"
-            : "용량 계산 중";
+            : _localization["CalculatingSize"];
         FileCountText = progress.TotalFileCount > 0
-            ? $"{progress.CompletedFileCount:N0}/{progress.TotalFileCount:N0}개 완료"
-            : "파일 확인 중";
+            ? _localization.Format("CompletedFilesFormat", progress.CompletedFileCount, progress.TotalFileCount)
+            : _localization["InspectingFiles"];
         IsIndeterminate = progress.Stage == PayloadPreparationStage.Scanning;
     }
 
     public void Finish() => IsVisible = false;
+
+    public void RefreshLocalization()
+    {
+        if (!IsVisible)
+        {
+            Title = _localization["InspectingItems"];
+            BytesText = _localization["CalculatingSize"];
+            FileCountText = _localization["InspectingFiles"];
+        }
+    }
 }

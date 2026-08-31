@@ -14,13 +14,13 @@ public sealed class MainWindowLayoutTests
         Assert.DoesNotContain(document.Descendants().Attributes("Width"), attribute =>
             attribute.Value is "390" or "930");
         Assert.DoesNotContain("USB 잠금", source, StringComparison.Ordinal);
-        Assert.Contains("이 PC 등록", source, StringComparison.Ordinal);
+        Assert.Contains("{loc:Loc RegisterThisPc}", source, StringComparison.Ordinal);
         var connectionDetails = document.Descendants().Single(element =>
             element.Name.LocalName == "Expander" &&
             element.Attribute("AutomationProperties.AutomationId")?.Value == "AdvancedConnectionManagement");
         Assert.Equal("False", connectionDetails.Attribute("IsExpanded")?.Value);
         Assert.Contains("ConnectPc", connectionDetails.Attribute("Header")?.Value, StringComparison.Ordinal);
-        Assert.Contains("내 연결 공간", connectionDetails.ToString(), StringComparison.Ordinal);
+        Assert.Contains("CreateMyConnectionSpace", connectionDetails.ToString(), StringComparison.Ordinal);
     }
 
     [Fact]
@@ -57,7 +57,7 @@ public sealed class MainWindowLayoutTests
         Assert.Equal("NoResize", window.Attribute("ResizeMode")?.Value);
         Assert.DoesNotContain("최대화 또는 복원", source, StringComparison.Ordinal);
         Assert.Contains("BundleSummaryText", source, StringComparison.Ordinal);
-        Assert.Contains("개발자 피드백", source, StringComparison.Ordinal);
+        Assert.Contains("{loc:Loc DeveloperFeedback}", source, StringComparison.Ordinal);
         Assert.Contains("ddoddoeom@gmail.com", source, StringComparison.Ordinal);
         Assert.Contains("VersionDisplayText", source, StringComparison.Ordinal);
     }
@@ -165,7 +165,7 @@ public sealed class MainWindowLayoutTests
             element.Name.LocalName == "Setter" &&
             element.Attribute("Property")?.Value == "MinHeight" &&
             double.Parse(element.Attribute("Value")?.Value ?? "999") <= 40);
-        Assert.Contains("테마 컬러", source, StringComparison.Ordinal);
+        Assert.Contains("{loc:Loc ThemeColor}", source, StringComparison.Ordinal);
         Assert.Contains("SelectThemeCommand", source, StringComparison.Ordinal);
         Assert.DoesNotContain("ColorDialog", source, StringComparison.Ordinal);
     }
@@ -188,11 +188,11 @@ public sealed class MainWindowLayoutTests
 
         Assert.Contains(document.Descendants(), element =>
             element.Name.LocalName == "Button" &&
-            element.Attribute("Content")?.Value == "전체 선택" &&
+            element.Attribute("Content")?.Value == "{loc:Loc SelectAll}" &&
             element.Attribute("Command")?.Value?.Contains("SelectAllDestinationsCommand", StringComparison.Ordinal) == true);
         Assert.Contains(document.Descendants(), element =>
             element.Name.LocalName == "Button" &&
-            element.Attribute("Content")?.Value == "전체 해제" &&
+            element.Attribute("Content")?.Value == "{loc:Loc ClearAll}" &&
             element.Attribute("Command")?.Value?.Contains("ClearDestinationSelectionCommand", StringComparison.Ordinal) == true);
     }
 
@@ -201,9 +201,9 @@ public sealed class MainWindowLayoutTests
     {
         var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
         var leftHeading = document.Descendants().Single(element =>
-            element.Name.LocalName == "TextBlock" && element.Attribute("Text")?.Value == "받을 PC 선택");
+            element.Name.LocalName == "TextBlock" && element.Attribute("Text")?.Value == "{loc:Loc SelectReceivingPcs}");
         var rightHeading = document.Descendants().Single(element =>
-            element.Name.LocalName == "TextBlock" && element.Attribute("Text")?.Value == "파일 또는 폴더 보내기");
+            element.Name.LocalName == "TextBlock" && element.Attribute("Text")?.Value == "{loc:Loc SendFilesOrFolders}");
         var leftColumn = FindAncestorGridWithRows(leftHeading);
         var rightColumn = FindAncestorGridWithRows(rightHeading);
         var leftHeaderRow = leftColumn.Elements().Single(element => element.Name.LocalName == "Grid.RowDefinitions")
@@ -313,9 +313,9 @@ public sealed class MainWindowLayoutTests
             element.Attribute("Binding")?.Value?.Contains(".Count", StringComparison.Ordinal) == true));
 
         var source = File.ReadAllText(FindSourceFile());
-        Assert.Contains("양쪽 PC에 표시된 4자리 확인번호", source, StringComparison.Ordinal);
-        Assert.Contains("번호 확인 후 승인", source, StringComparison.Ordinal);
-        Assert.Contains("PC 간 P2P 전송 · 수신 승인 필요 · 받은 파일 암호화 안 함", source, StringComparison.Ordinal);
+        Assert.Contains("{loc:Loc VerifyPairingCode}", source, StringComparison.Ordinal);
+        Assert.Contains("{loc:Loc ApproveAfterVerification}", source, StringComparison.Ordinal);
+        Assert.Contains("{loc:Loc SecuritySummary}", source, StringComparison.Ordinal);
         Assert.DoesNotContain("PeerJS Cloud는", source, StringComparison.Ordinal);
     }
 
@@ -338,17 +338,17 @@ public sealed class MainWindowLayoutTests
     {
         var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
 
-        AssertButtonAvailability(document, "내 연결 공간 만들기", "CanCreateOwnedSpace");
-        AssertButtonAvailability(document, "게스트 초대 코드 만들기", "CanCreatePairingRequest");
-        AssertButtonAvailability(document, "연결 공간 참여", "CanJoinPairing");
-        AssertButtonAvailability(document, "번호 확인 후 승인", "HasSelectedPairing");
+        AssertButtonAvailability(document, "{loc:Loc CreateMyConnectionSpace}", "CanCreateOwnedSpace");
+        AssertButtonAvailability(document, "{loc:Loc CreateGuestInviteCode}", "CanCreatePairingRequest");
+        AssertButtonAvailability(document, "{loc:Loc JoinConnectionSpace}", "CanJoinPairing");
+        AssertButtonAvailability(document, "{loc:Loc ApproveAfterVerification}", "HasSelectedPairing");
 
         var incomingButtons = document.Descendants()
             .Where(element => element.Name.LocalName == "Button" &&
                 element.Attribute("Command")?.Value?.Contains("TransferCommand", StringComparison.Ordinal) == true)
             .ToArray();
         Assert.Contains(incomingButtons, button =>
-            button.Attribute("Content")?.Value == "거절" &&
+            button.Attribute("Content")?.Value == "{loc:Loc Reject}" &&
             button.Attribute("IsEnabled")?.Value?.Contains("CanReject", StringComparison.Ordinal) == true);
         Assert.Contains(incomingButtons, button =>
             button.Attribute("Content")?.Value?.Contains("AcceptText", StringComparison.Ordinal) == true &&

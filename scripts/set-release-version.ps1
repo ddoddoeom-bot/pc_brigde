@@ -3,10 +3,13 @@ param(
     [Parameter(Mandatory = $true)]
     [ValidatePattern('^(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)\.(0|[1-9][0-9]*)$')]
     [string]$Version,
-    [string]$VersionProps = (Join-Path $PSScriptRoot "..\Directory.Build.props")
+    [string]$VersionProps
 )
 
 $ErrorActionPreference = "Stop"
+if ([string]::IsNullOrWhiteSpace($VersionProps)) {
+    $VersionProps = Join-Path $PSScriptRoot "..\Directory.Build.props"
+}
 $resolvedVersionProps = [System.IO.Path]::GetFullPath($VersionProps)
 if (-not (Test-Path -LiteralPath $resolvedVersionProps -PathType Leaf)) {
     throw "버전 속성 파일을 찾을 수 없습니다: $resolvedVersionProps"
@@ -36,6 +39,10 @@ try {
     finally {
         $writer.Dispose()
     }
+    [System.IO.File]::AppendAllText(
+        $temporaryPath,
+        [System.Environment]::NewLine,
+        [System.Text.UTF8Encoding]::new($false))
     Move-Item -LiteralPath $temporaryPath -Destination $resolvedVersionProps -Force
 }
 finally {

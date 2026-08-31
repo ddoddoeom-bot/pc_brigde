@@ -2,6 +2,27 @@
 
 이 파일은 다음 작업을 시작할 때 위에서 아래 순서대로 실행하는 짧은 체크리스트다. 구현 세부 코드와 테스트 명령은 `docs/superpowers/plans/2026-08-24-pc-bridge-stabilization-ux.md`를 따른다.
 
+## v1.0.0 로컬 출시 후보와 남은 출시 게이트
+
+- [x] `Directory.Build.props`를 제품 버전 `1.0.0` 단일 원본으로 사용
+- [x] 버전은 자동 증가시키지 않고 `scripts/set-release-version.ps1 -Version X.Y.Z`로 명시
+- [x] Portable ZIP·MSI·MSIX 동시 빌드와 동일 버전 검증
+- [x] 한국어·영어 런타임 전환, 리소스 키·자리표시자·기존 프로필 호환 검증
+- [x] 최초 등록·잠금·5개 탭을 양 언어로 실제 WPF 캡처
+- [ ] 관리자 권한 WACK로 최종 MSIX를 재검사; 직전 후보의 전체 PASS와 선택 blocked-executable 결과는 기록 완료
+- [x] 개인정보처리방침·약관·OSS·지원·Store 원고·알려진 제한 작성
+- [x] 전체 자동 테스트 294개, Release 경고 0·오류 0, 비밀정보·NuGet 취약점 0건
+- [x] 산출물 구조·제품 버전·WACK·SHA-256 자동 검증 스크립트 추가
+- [ ] 신뢰 코드서명 인증서로 외부 배포 EXE·MSI에 Authenticode `Valid` 적용
+- [ ] Partner Center에서 제품명·Package Name·Publisher를 예약하고 제출용 MSIX 재생성
+- [ ] 개인정보·지원 문서를 공개 HTTPS URL로 게시
+- [ ] 깨끗한 Windows 10/11 설치·업데이트·삭제와 기존 v0.9 데이터 보존 확인
+- [ ] 실제 서로 다른 회선 두 PC에서 재시작 자동 연결 및 128MiB·1GiB·4GiB 양방향 전송
+- [ ] 거절·취소·네트워크 단절·디스크 부족·긴 경로 장애 행렬 통과
+- [ ] Microsoft Store 인증 통과 후 `v1.0.0` 서명 태그와 공개 Release 생성
+
+외부 항목이 남아 있는 동안 현재 산출물은 `1.0.0 local release candidate`이며 판매 완료본으로 표기하지 않는다.
+
 ## v0.9 온라인 복구 후 과거 오류 정리
 
 - [x] 상대 PC의 일시적 연결 실패 후 같은 PC가 온라인이 되면 해당 연결 오류만 제거

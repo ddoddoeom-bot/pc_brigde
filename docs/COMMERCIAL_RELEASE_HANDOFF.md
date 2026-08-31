@@ -12,12 +12,12 @@
 - 기준 브랜치: `main`
 - 1.0 작업 브랜치: `codex/v1-store-release`
 - 1.0 시작 기준 커밋: `e5a4ffc`
-- 앱 표시 버전: `1.0.0` 목표
+- 앱 표시 버전: `1.0.0`
 - 현재 플랫폼: Windows 10/11 x64
-- 배포 형태: 포터블 ZIP, 사용자별 MSI
-- 현재 상태: 자동 테스트 266개와 Release 빌드는 통과했지만, 신뢰 코드서명과 두 물리 PC의 최종 장시간 전송 검증이 남아 있다.
+- 배포 형태: 포터블 ZIP, 사용자별 MSI, Microsoft Store용 MSIX
+- 현재 상태: 로컬 1.0 구현, 자동 테스트 294개, Release 빌드, 양 언어 실제 UI 렌더, CycloneDX SBOM과 산출물 검증을 통과했다. 직전 MSIX의 WACK는 전체 PASS였지만 최종 패키지는 관리자 권한으로 재실행해야 한다. 신뢰 코드서명, 두 물리 PC의 최종 장시간 전송, Partner Center identity와 Store 인증도 남아 있다.
 
-현재 기준선은 기능 개발본이며 즉시 유료 판매 가능한 최종본으로 간주하지 않는다.
+현재 기준선은 `1.0.0 local release candidate`이며 즉시 유료 판매 가능한 서명·인증 완료본으로 간주하지 않는다.
 
 ## 확정된 사업 방향
 
@@ -44,6 +44,8 @@
 1. 제품 버전: 사용자가 보는 `1.0.0` 형식의 Semantic Versioning
 2. 빌드 번호: Store 제출과 재빌드를 구분하는 단조 증가 정수
 3. P2P 프로토콜 버전: 서로 연결 가능한 보안·전송 규약을 판정하는 독립 정수
+
+Microsoft Store의 네 부분 패키지 버전은 `제품 major.minor.patch.StoreRevision`으로 만든다. 첫 제출은 `StoreRevision=0`, 같은 제품 버전의 패키지만 다시 제출할 때 1씩 올린다. 사용자에게 보이는 기능 변경은 반드시 제품 PATCH 또는 MINOR를 올리고 revision으로 숨기지 않는다.
 
 제품 버전 변경 규칙:
 

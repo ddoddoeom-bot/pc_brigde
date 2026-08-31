@@ -13,4 +13,238 @@
   <data name="English" xml:space="preserve"><value>English</value></data>
   <data name="VersionFormat" xml:space="preserve"><value>Version {0}</value></data>
   <data name="VersionUnavailable" xml:space="preserve"><value>Version unavailable</value></data>
+  <data name="NavSend" xml:space="preserve"><value>Send</value></data>
+  <data name="NavIncoming" xml:space="preserve"><value>Incoming</value></data>
+  <data name="NavTransfers" xml:space="preserve"><value>Transfers</value></data>
+  <data name="NavHistory" xml:space="preserve"><value>History</value></data>
+  <data name="NavSettings" xml:space="preserve"><value>Settings</value></data>
+  <data name="Refresh" xml:space="preserve"><value>Refresh</value></data>
+  <data name="Lock" xml:space="preserve"><value>Lock</value></data>
+  <data name="Minimize" xml:space="preserve"><value>Minimize</value></data>
+  <data name="Close" xml:space="preserve"><value>Close</value></data>
+  <data name="SelectReceivingPcs" xml:space="preserve"><value>Receiving PCs</value></data>
+  <data name="SelectAll" xml:space="preserve"><value>Select all</value></data>
+  <data name="ClearAll" xml:space="preserve"><value>Clear all</value></data>
+  <data name="NoConnectedPcs" xml:space="preserve"><value>No connected PCs.</value></data>
+  <data name="ConnectPcHint" xml:space="preserve"><value>Open Settings to connect another PC.</value></data>
+  <data name="SendFilesOrFolders" xml:space="preserve"><value>Send files or folders</value></data>
+  <data name="DropFilesHere" xml:space="preserve"><value>Drop files here</value></data>
+  <data name="DropFilesHint" xml:space="preserve"><value>Drop files here or browse to select them.</value></data>
+  <data name="SelectFiles" xml:space="preserve"><value>Select files</value></data>
+  <data name="SelectFolder" xml:space="preserve"><value>Select folder</value></data>
+  <data name="SelectedRecipients" xml:space="preserve"><value>Selected receiving PCs</value></data>
+  <data name="SelectRecipientsHint" xml:space="preserve"><value>Select at least one receiving PC.</value></data>
+  <data name="ManualAcceptHint" xml:space="preserve"><value>Transfer begins only after the receiving user selects Accept.</value></data>
+  <data name="StartTransfer" xml:space="preserve"><value>Start transfer</value></data>
+  <data name="InProgress" xml:space="preserve"><value>In progress</value></data>
+  <data name="NoActiveTransfers" xml:space="preserve"><value>No transfers are currently active.</value></data>
+  <data name="IncomingRequests" xml:space="preserve"><value>Incoming requests</value></data>
+  <data name="IncomingDescription" xml:space="preserve"><value>Check the PC, file name, and size, then choose Accept or Reject.</value></data>
+  <data name="NoIncomingRequests" xml:space="preserve"><value>No new incoming requests.</value></data>
+  <data name="NoAutomaticDownload" xml:space="preserve"><value>Requests appear here with a sound. Files are never downloaded automatically.</value></data>
+  <data name="TransferStatus" xml:space="preserve"><value>Transfer status</value></data>
+  <data name="TransferStatusDescription" xml:space="preserve"><value>Track each accepted transfer from preparation through completion.</value></data>
+  <data name="RequestsAndCompleted" xml:space="preserve"><value>Requests and completed transfers</value></data>
+  <data name="NoRequestsOrCompleted" xml:space="preserve"><value>No sent requests or completed transfers yet.</value></data>
+  <data name="TransferHistory" xml:space="preserve"><value>Transfer history on this PC</value></data>
+  <data name="HistoryDescription" xml:space="preserve"><value>Files are exchanged only with the selected PCs and are never downloaded automatically.</value></data>
+  <data name="DeleteAllHistory" xml:space="preserve"><value>Delete all history</value></data>
+  <data name="DeleteHistoryKeepsFiles" xml:space="preserve"><value>Downloaded files remain after history is deleted.</value></data>
+  <data name="NoHistory" xml:space="preserve"><value>No transfer history yet.</value></data>
+  <data name="NoHistoryDescription" xml:space="preserve"><value>Results are saved here after you send or receive a file.</value></data>
+  <data name="Settings" xml:space="preserve"><value>Settings</value></data>
+  <data name="SettingsDescription" xml:space="preserve"><value>Manage connected PCs, transfer permissions, storage, and security.</value></data>
+  <data name="ThemeColor" xml:space="preserve"><value>Theme color</value></data>
+  <data name="ThemeDescription" xml:space="preserve"><value>Select a color to apply and save it immediately on this PC.</value></data>
+  <data name="ConnectedPcsDescription" xml:space="preserve"><value>Add a trusted PC or manage an existing connection.</value></data>
+  <data name="TransferPermissionsAndSounds" xml:space="preserve"><value>Transfer permissions and sounds</value></data>
+  <data name="ReceiveOnly" xml:space="preserve"><value>Receive only — block sending files from this PC</value></data>
+  <data name="EnableSounds" xml:space="preserve"><value>Play sounds for requests, acceptance, and completion</value></data>
+  <data name="SaveSettings" xml:space="preserve"><value>Save settings</value></data>
+  <data name="StorageLocation" xml:space="preserve"><value>Download location</value></data>
+  <data name="OpenDownloads" xml:space="preserve"><value>Open download folder</value></data>
+  <data name="Fat32Warning" xml:space="preserve"><value>FAT32 cannot store a single file of 4 GB or more. Use exFAT or NTFS for large files.</value></data>
+  <data name="SecuritySummary" xml:space="preserve"><value>P2P between PCs · manual acceptance required · received files are not encrypted at rest</value></data>
+  <data name="DeveloperFeedback" xml:space="preserve"><value>Developer feedback</value></data>
+  <data name="DeveloperFeedbackDescription" xml:space="preserve"><value>Send bug reports or improvement ideas to the email below.</value></data>
+  <data name="CopyEmail" xml:space="preserve"><value>Copy email</value></data>
+  <data name="RegisterThisPc" xml:space="preserve"><value>Register this PC</value></data>
+  <data name="RegisterThisPcDescription" xml:space="preserve"><value>Register this PC as a unique P2P device. The same executable registers as a separate device on another PC.</value></data>
+  <data name="ThisPcName" xml:space="preserve"><value>This PC name</value></data>
+  <data name="DefaultPcName" xml:space="preserve"><value>Home PC</value></data>
+  <data name="LockPinEightDigits" xml:space="preserve"><value>Lock PIN · 8 digits</value></data>
+  <data name="PinConfirmation" xml:space="preserve"><value>Confirm PIN</value></data>
+  <data name="PinProtectionDescription" xml:space="preserve"><value>The PIN protects device keys and settings. Downloaded files are not encrypted.</value></data>
+  <data name="Unlock" xml:space="preserve"><value>Unlock</value></data>
+  <data name="UnlockDescription" xml:space="preserve"><value>Enter the PIN to access this PC's device identity and transfer history.</value></data>
+  <data name="EightDigitPin" xml:space="preserve"><value>8-digit PIN</value></data>
+  <data name="ResetThisPc" xml:space="preserve"><value>Reset this PC</value></data>
+  <data name="ResetThisPcDescription" xml:space="preserve"><value>Reset removes connections and history from this PC but keeps downloaded files.</value></data>
+  <data name="CurrentPcPrefix" xml:space="preserve"><value>Current PC · </value></data>
+  <data name="SelectedFilesEmpty" xml:space="preserve"><value>Select files or a folder to prepare a transfer.</value></data>
+  <data name="PreparationProgress" xml:space="preserve"><value>Transfer preparation progress</value></data>
+  <data name="ArchiveProgress" xml:space="preserve"><value>Archive preparation progress</value></data>
+  <data name="ProcessedSize" xml:space="preserve"><value>Processed size</value></data>
+  <data name="Recipients" xml:space="preserve"><value>Recipients</value></data>
+  <data name="Cancel" xml:space="preserve"><value>Cancel</value></data>
+  <data name="Reject" xml:space="preserve"><value>Reject</value></data>
+  <data name="TransferProgress" xml:space="preserve"><value>File transfer progress</value></data>
+  <data name="CancelTransfer" xml:space="preserve"><value>Cancel transfer</value></data>
+  <data name="NoActiveTransfersDetail" xml:space="preserve"><value>Start a transfer or accept an incoming request to see progress here.</value></data>
+  <data name="MyConnectionSpaceName" xml:space="preserve"><value>My connection space name</value></data>
+  <data name="CreateMyConnectionSpace" xml:space="preserve"><value>Create my connection space</value></data>
+  <data name="CreateGuestInviteCode" xml:space="preserve"><value>Create guest invite code</value></data>
+  <data name="RemoveParticipant" xml:space="preserve"><value>Remove participant</value></data>
+  <data name="JoinAnotherHost" xml:space="preserve"><value>Join another host's connection space</value></data>
+  <data name="JoinCodeDescription" xml:space="preserve"><value>Enter the 8-digit code created by the other host.</value></data>
+  <data name="JoinConnectionSpace" xml:space="preserve"><value>Join connection space</value></data>
+  <data name="JoinedConnectionSpaces" xml:space="preserve"><value>Joined connection spaces</value></data>
+  <data name="Leave" xml:space="preserve"><value>Leave</value></data>
+  <data name="VerifyPairingCode" xml:space="preserve"><value>Approve only when the 4-digit verification number matches on both PCs.</value></data>
+  <data name="VerificationNumberPrefix" xml:space="preserve"><value>Verification number </value></data>
+  <data name="ApproveAfterVerification" xml:space="preserve"><value>Verify and approve</value></data>
+  <data name="OpenDeveloperEmail" xml:space="preserve"><value>Open developer feedback email</value></data>
+  <data name="ProgramVersion" xml:space="preserve"><value>Program version</value></data>
+  <data name="Online" xml:space="preserve"><value>Online</value></data>
+  <data name="Offline" xml:space="preserve"><value>Offline</value></data>
+  <data name="NoConnectionSpace" xml:space="preserve"><value>No connection space</value></data>
+  <data name="HostRole" xml:space="preserve"><value>Host</value></data>
+  <data name="ParticipantRole" xml:space="preserve"><value>Participant</value></data>
+  <data name="OwnedSpaceRole" xml:space="preserve"><value>Managed by me</value></data>
+  <data name="GuestSpaceRole" xml:space="preserve"><value>Joined · guest</value></data>
+  <data name="CalculatingSpeed" xml:space="preserve"><value>Calculating speed</value></data>
+  <data name="CalculatingEta" xml:space="preserve"><value>Calculating time remaining</value></data>
+  <data name="ExistingConnection" xml:space="preserve"><value>Existing connection</value></data>
+  <data name="BundleSummaryFormat" xml:space="preserve"><value>{0:N0} files · ZIP bundle</value></data>
+  <data name="IncomingDirectionFormat" xml:space="preserve"><value>Received from {0} ({1}) · {2}</value></data>
+  <data name="OutgoingDirectionFormat" xml:space="preserve"><value>Sent to {0} ({1}) · {2}</value></data>
+  <data name="ConnectionSpaceBadgeFormat" xml:space="preserve"><value>Connection space · {0}</value></data>
+  <data name="Accept" xml:space="preserve"><value>Accept</value></data>
+  <data name="IncomingApprovalPending" xml:space="preserve"><value>Waiting for your acceptance</value></data>
+  <data name="RemoteAcceptancePending" xml:space="preserve"><value>Waiting for recipient</value></data>
+  <data name="AcceptedPreparing" xml:space="preserve"><value>Accepted · preparing transfer</value></data>
+  <data name="Transferring" xml:space="preserve"><value>Transferring</value></data>
+  <data name="VerifyingIntegrity" xml:space="preserve"><value>Verifying integrity</value></data>
+  <data name="TransferCompleted" xml:space="preserve"><value>Transfer completed</value></data>
+  <data name="Rejected" xml:space="preserve"><value>Rejected</value></data>
+  <data name="Cancelled" xml:space="preserve"><value>Cancelled</value></data>
+  <data name="TransferFailed" xml:space="preserve"><value>Transfer failed</value></data>
+  <data name="Accepted" xml:space="preserve"><value>Accepted</value></data>
+  <data name="RequestHistory" xml:space="preserve"><value>Request record</value></data>
+  <data name="EtaFormat" xml:space="preserve"><value>About {0} remaining</value></data>
+  <data name="EtaHoursFormat" xml:space="preserve"><value>{0} hr {1} min</value></data>
+  <data name="EtaMinutesFormat" xml:space="preserve"><value>{0} min {1} sec</value></data>
+  <data name="EtaSecondsFormat" xml:space="preserve"><value>{0} sec</value></data>
+  <data name="InspectingItems" xml:space="preserve"><value>Inspecting items</value></data>
+  <data name="CalculatingFilesAndSize" xml:space="preserve"><value>Calculating the file list and total size.</value></data>
+  <data name="CalculatingSize" xml:space="preserve"><value>Calculating size</value></data>
+  <data name="InspectingFiles" xml:space="preserve"><value>Inspecting files</value></data>
+  <data name="RecipientProgressFormat" xml:space="preserve"><value>Recipient {0:N0}/{1:N0}</value></data>
+  <data name="CompressingZip" xml:space="preserve"><value>Compressing ZIP</value></data>
+  <data name="TransferRequestReady" xml:space="preserve"><value>Transfer request ready</value></data>
+  <data name="PreparingFiles" xml:space="preserve"><value>Preparing files.</value></data>
+  <data name="CompletedFilesFormat" xml:space="preserve"><value>{0:N0}/{1:N0} complete</value></data>
+  <data name="P2pManualAcceptance" xml:space="preserve"><value>P2P connection · manual acceptance</value></data>
+  <data name="P2pLocked" xml:space="preserve"><value>P2P: Locked</value></data>
+  <data name="P2pError" xml:space="preserve"><value>P2P: Error</value></data>
+  <data name="P2pConnecting" xml:space="preserve"><value>P2P: Connecting</value></data>
+  <data name="P2pConnected" xml:space="preserve"><value>P2P: Connected</value></data>
+  <data name="AppPreparing" xml:space="preserve"><value>Preparing PC Bridge.</value></data>
+  <data name="ImportExistingDevice" xml:space="preserve"><value>Import the existing device settings to this PC with its 8-digit PIN.</value></data>
+  <data name="OpenDeviceWithPin" xml:space="preserve"><value>Enter the 8-digit PIN to open this device.</value></data>
+  <data name="RegisterFirst" xml:space="preserve"><value>Register this PC first.</value></data>
+  <data name="RecipientCountFormat" xml:space="preserve"><value>{0} selected</value></data>
+  <data name="SelectDeviceA11yFormat" xml:space="preserve"><value>Select {0} as a receiving PC</value></data>
+  <data name="ThemeTossBlue" xml:space="preserve"><value>Blue</value></data>
+  <data name="ThemeTurquoise" xml:space="preserve"><value>Turquoise</value></data>
+  <data name="ThemeGreen" xml:space="preserve"><value>Green</value></data>
+  <data name="ThemeMustard" xml:space="preserve"><value>Mustard</value></data>
+  <data name="ThemeGold" xml:space="preserve"><value>Gold</value></data>
+  <data name="ThemeOrange" xml:space="preserve"><value>Orange</value></data>
+  <data name="ThemeCoralRed" xml:space="preserve"><value>Coral red</value></data>
+  <data name="ThemePink" xml:space="preserve"><value>Pink</value></data>
+  <data name="ThemePurple" xml:space="preserve"><value>Purple</value></data>
+  <data name="ThemeCharcoal" xml:space="preserve"><value>Charcoal</value></data>
+  <data name="SelectRecipientsSummary" xml:space="preserve"><value>Select receiving PCs.</value></data>
+  <data name="MultipleRecipientsSummaryFormat" xml:space="preserve"><value>{0} and {1} more</value></data>
+  <data name="NoOwnedSpace" xml:space="preserve"><value>This PC does not manage a connection space yet.</value></data>
+  <data name="OwnedSpaceSummaryFormat" xml:space="preserve"><value>{0} · host</value></data>
+  <data name="PcNameRequired" xml:space="preserve"><value>Enter a PC name.</value></data>
+  <data name="PinMustBeEightDigits" xml:space="preserve"><value>Enter an 8-digit numeric PIN.</value></data>
+  <data name="PinConfirmationMismatch" xml:space="preserve"><value>The PIN confirmation does not match.</value></data>
+  <data name="UnlockRequired" xml:space="preserve"><value>Unlock this device first.</value></data>
+  <data name="P2pEngineNotReady" xml:space="preserve"><value>The P2P connection engine is not ready.</value></data>
+  <data name="ReceiveOnlySendBlocked" xml:space="preserve"><value>This device is receive-only and cannot send files.</value></data>
+  <data name="SelectOnlineRecipient" xml:space="preserve"><value>Select at least one online receiving PC.</value></data>
+  <data name="PreparingTransfer" xml:space="preserve"><value>Preparing transfer files · 1/1</value></data>
+  <data name="HistoryDeleted" xml:space="preserve"><value>Transfer history was deleted. Downloaded files were kept.</value></data>
+  <data name="PeersRefreshed" xml:space="preserve"><value>Refreshed the connection status of trusted PCs.</value></data>
+  <data name="ResetCompleted" xml:space="preserve"><value>Device identity and history were reset. Downloaded files were kept.</value></data>
+  <data name="ResetFailed" xml:space="preserve"><value>Could not reset this PC.</value></data>
+  <data name="WindowInitializing" xml:space="preserve"><value>Waiting for the window to initialize.</value></data>
+  <data name="RegisteringSignalService" xml:space="preserve"><value>Registering this device with the signaling service.</value></data>
+  <data name="ReadyForTransferFormat" xml:space="preserve"><value>{0} · ready for file transfer</value></data>
+  <data name="DeviceLocked" xml:space="preserve"><value>Device locked.</value></data>
+  <data name="SettingsSaved" xml:space="preserve"><value>Transfer permissions and sound settings saved.</value></data>
+  <data name="ReceiveOnlySettingsSaved" xml:space="preserve"><value>Settings saved. Sending is blocked on this PC; receiving remains available.</value></data>
+  <data name="ThemeChangedFormat" xml:space="preserve"><value>Theme color changed to {0}.</value></data>
+  <data name="ThemeSaveFailedFormat" xml:space="preserve"><value>Could not save the theme. {0}</value></data>
+  <data name="LanguageChangedKorean" xml:space="preserve"><value>언어를 한국어로 변경했습니다.</value></data>
+  <data name="LanguageChangedEnglish" xml:space="preserve"><value>Language changed to English.</value></data>
+  <data name="NoAutoDownloadStatus" xml:space="preserve"><value>The file was not downloaded automatically. Choose Accept or Reject.</value></data>
+  <data name="ChooseFilesTitle" xml:space="preserve"><value>Select files to send</value></data>
+  <data name="ChooseFolderTitle" xml:space="preserve"><value>Select a folder to send</value></data>
+  <data name="SelectFileFirst" xml:space="preserve"><value>Select a file or folder to send first.</value></data>
+  <data name="FileSelection" xml:space="preserve"><value>File selection</value></data>
+  <data name="CancelTransferPromptFormat" xml:space="preserve"><value>Cancel the transfer of {0}?&#xA;The partial file will be kept for resume.</value></data>
+  <data name="DeleteHistoryPrompt" xml:space="preserve"><value>Delete all transfer history on this PC?&#xA;Downloaded files will not be deleted.</value></data>
+  <data name="LeaveSpacePromptFormat" xml:space="preserve"><value>Leave {0}?&#xA;Other connection spaces and transfer history will be kept.</value></data>
+  <data name="LeaveSpaceTitle" xml:space="preserve"><value>Leave connection space</value></data>
+  <data name="RemoveGuestPromptFormat" xml:space="preserve"><value>Remove {0} from your connection space?&#xA;Other connection-space relationships will be kept.</value></data>
+  <data name="RemoveGuestTitle" xml:space="preserve"><value>Remove participant</value></data>
+  <data name="ResetPrompt" xml:space="preserve"><value>Reset this PC's identity keys, connections, and settings?&#xA;Downloaded files will be kept.</value></data>
+  <data name="NoFilesSelected" xml:space="preserve"><value>No files selected.</value></data>
+  <data name="MultipleItemsFormat" xml:space="preserve"><value>{0} and {1} more items</value></data>
+  <data name="FilesLabel" xml:space="preserve"><value>files</value></data>
+  <data name="ItemsLabel" xml:space="preserve"><value>items</value></data>
+  <data name="BundleSelectionFormat" xml:space="preserve"><value>{0:N0} {1} · ZIP bundle</value></data>
+  <data name="EmailOpenFailedFormat" xml:space="preserve"><value>Could not open the mail app.&#xA;{0}</value></data>
+  <data name="EmailCopied" xml:space="preserve"><value>Developer email address copied.</value></data>
+  <data name="EmailCopyFailedFormat" xml:space="preserve"><value>Could not copy the email address.&#xA;{0}</value></data>
+  <data name="OwnedSpaceCreatedFormat" xml:space="preserve"><value>Created {0}. You can now create a guest invite code.</value></data>
+  <data name="SendRequestsFailedFormat" xml:space="preserve"><value>Could not send any transfer requests. {0}</value></data>
+  <data name="SendRequestsSentFormat" xml:space="preserve"><value>Sent transfer requests to {0} PCs. Waiting for acceptance.</value></data>
+  <data name="SendRequestsPartialFormat" xml:space="preserve"><value>Sent to {0} PCs; {1} failed.</value></data>
+  <data name="ConnectionCodeReadyFormat" xml:space="preserve"><value>Connection code {0} · enter it on the other PC within 10 minutes.</value></data>
+  <data name="ConnectionCodeCreatedFormat" xml:space="preserve"><value>Created connection code {0}. Waiting for the other PC.</value></data>
+  <data name="ConnectionCodeApprovalFormat" xml:space="preserve"><value>Connection code {0} · waiting for approval on the other PC.</value></data>
+  <data name="ApprovalCompleted" xml:space="preserve"><value>Approved</value></data>
+  <data name="VerificationSummaryFormat" xml:space="preserve"><value>Verification number {0} · {1}</value></data>
+  <data name="IncomingPairingSummaryFormat" xml:space="preserve"><value>{0} · verification number {1}</value></data>
+  <data name="IncomingPairingStatusFormat" xml:space="preserve"><value>Request to join {0}. Verify the PC name and verification number.</value></data>
+  <data name="PeerConnectedSummaryFormat" xml:space="preserve"><value>{0} · connected</value></data>
+  <data name="PeerTrustedFormat" xml:space="preserve"><value>Added {0} as a trusted PC.</value></data>
+  <data name="NewTransferRequestTitle" xml:space="preserve"><value>New file transfer request</value></data>
+  <data name="NewTransferRequestBodyFormat" xml:space="preserve"><value>{0} wants to send {1}.</value></data>
+  <data name="RemoteAcceptedTitle" xml:space="preserve"><value>Recipient accepted the file</value></data>
+  <data name="RemoteAcceptedBodyFormat" xml:space="preserve"><value>{0} started receiving.</value></data>
+  <data name="TransferCompletedBodyFormat" xml:space="preserve"><value>File transfer with {0} completed.</value></data>
+  <data name="TransferFailedDefault" xml:space="preserve"><value>The file transfer failed.</value></data>
+  <data name="RecordedPc" xml:space="preserve"><value>Recorded PC</value></data>
+  <data name="PairingCodeReady" xml:space="preserve"><value>Waiting for code entry</value></data>
+  <data name="PairingConnecting" xml:space="preserve"><value>Connecting</value></data>
+  <data name="PairingApprovalPending" xml:space="preserve"><value>Approval pending</value></data>
+  <data name="PairingRemoteApprovalPending" xml:space="preserve"><value>Waiting for remote approval</value></data>
+  <data name="PairingConnected" xml:space="preserve"><value>Connected</value></data>
+  <data name="PairingFailed" xml:space="preserve"><value>Connection failed</value></data>
+  <data name="UnauthorizedFileAccess" xml:space="preserve"><value>PC Bridge cannot access the file or folder. Check the save location and whether another app is using it.</value></data>
+  <data name="GenericOperationFailed" xml:space="preserve"><value>Could not complete the operation. Check the P2P connection and try again.</value></data>
+  <data name="DifferentPcSettings" xml:space="preserve"><value>These device settings belong to another PC. Register this PC as a new device.</value></data>
+  <data name="ZipBundle" xml:space="preserve"><value>ZIP bundle</value></data>
+  <data name="ThemeColorA11yFormat" xml:space="preserve"><value>{0} theme color</value></data>
+  <data name="EightDigitConnectionCode" xml:space="preserve"><value>8-digit connection code</value></data>
+  <data name="InvalidPeerRelation" xml:space="preserve"><value>This connection-space relationship does not belong to the selected PC.</value></data>
+  <data name="HostPathMismatch" xml:space="preserve"><value>The current PC path does not match its host identity.</value></data>
+  <data name="RecipientRelationMissing" xml:space="preserve"><value>The selected PC has no active connection-space relationship.</value></data>
+  <data name="UnlockedProfileMissing" xml:space="preserve"><value>No unlocked device profile is available.</value></data>
 </root>
