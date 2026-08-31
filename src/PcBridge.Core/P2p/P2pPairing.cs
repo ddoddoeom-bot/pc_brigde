@@ -6,7 +6,7 @@ namespace PcBridge.Core.P2p;
 
 public static class P2pPairing
 {
-    public const int ProtocolVersion = 2;
+    public const int ProtocolVersion = 3;
     public static readonly TimeSpan CodeLifetime = TimeSpan.FromMinutes(10);
 
     public static string CreateCode(Func<int> randomNumber)
@@ -22,7 +22,7 @@ public static class P2pPairing
     {
         if (code is null || code.Length != 8 || code.Any(character => character is < '0' or > '9'))
             throw new ArgumentException("연결 코드는 숫자 8자리여야 합니다.", nameof(code));
-        return "pcbridge-pair-v2-" + code;
+        return "pcbridge-pair-v3-" + code;
     }
 
     public static string GetVerificationNumber(PairingHello initiator, PairingHello joiner)
@@ -42,6 +42,24 @@ public static class P2pPairing
         if (initiator.DeviceId == joiner.DeviceId
             || string.Equals(initiator.PublicKeySpki, joiner.PublicKeySpki, StringComparison.Ordinal))
             return "같은 장치를 연결할 수 없습니다.";
+        try
+        {
+            var initiatorBinding = DtlsChannelBinding.Create(
+                initiator.LocalDtlsFingerprint,
+                initiator.RemoteDtlsFingerprint);
+            var joinerBinding = DtlsChannelBinding.Create(
+                joiner.LocalDtlsFingerprint,
+                joiner.RemoteDtlsFingerprint);
+            if (!string.Equals(initiatorBinding.LocalFingerprint, joinerBinding.RemoteFingerprint, StringComparison.Ordinal) ||
+                !string.Equals(initiatorBinding.RemoteFingerprint, joinerBinding.LocalFingerprint, StringComparison.Ordinal))
+            {
+                return "WebRTC 연결 인증서 지문이 서로 일치하지 않습니다.";
+            }
+        }
+        catch (ArgumentException)
+        {
+            return "WebRTC 연결 인증서 지문이 올바르지 않습니다.";
+        }
         if (!initiator.IsSpaceOwner || initiator.SpaceId == Guid.Empty ||
             initiator.SpaceOwnerDeviceId != initiator.DeviceId ||
             string.IsNullOrWhiteSpace(initiator.SpaceName) || initiator.SpaceName.Trim().Length > 80 ||
@@ -125,6 +143,8 @@ public static class P2pPairing
         WriteString(writer, hello.SpaceName);
         writer.Write(hello.SpaceOwnerDeviceId.ToByteArray());
         writer.Write(hello.IsSpaceOwner);
+        WriteString(writer, DtlsChannelBinding.NormalizeSha256(hello.LocalDtlsFingerprint));
+        WriteString(writer, DtlsChannelBinding.NormalizeSha256(hello.RemoteDtlsFingerprint));
     }
 
     private static void WriteString(BinaryWriter writer, string value)

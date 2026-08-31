@@ -500,7 +500,9 @@ public sealed class WebView2P2pTransport : IP2pTransport
             state,
             OptionalString(root, "localCandidateType"),
             OptionalString(root, "remoteCandidateType"),
-            OptionalString(root, "errorMessage")));
+            OptionalString(root, "errorMessage"),
+            OptionalString(root, "localDtlsFingerprint"),
+            OptionalString(root, "remoteDtlsFingerprint")));
     }
 
     private void RaiseChunkReceived(JsonElement root)

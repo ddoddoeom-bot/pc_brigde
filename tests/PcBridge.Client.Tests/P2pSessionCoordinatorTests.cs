@@ -1,7 +1,6 @@
 using PcBridge.Client.P2p;
 using PcBridge.Core.P2p;
 using PcBridge.Core.Security;
-using System.Text;
 
 namespace PcBridge.Client.Tests;
 
@@ -42,6 +41,23 @@ public sealed class P2pSessionCoordinatorTests
         var pairing = await coordinator.CreatePairingAsync();
 
         Assert.Equal("12345678", pairing.Code);
+    }
+
+    [Fact]
+    public async Task Join_pairing_blocks_the_sixth_code_attempt_inside_the_rate_limit_window()
+    {
+        using var identity = P2pIdentity.Create();
+        var transport = new FakeP2pTransport();
+        await using var coordinator = CreateCoordinator(transport);
+        await coordinator.StartAsync(Profile("학원 PC", identity), 1);
+        for (var attempt = 0; attempt < 5; attempt++)
+            await coordinator.JoinPairingAsync((12_340_000 + attempt).ToString("D8"));
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            coordinator.JoinPairingAsync("12349999"));
+
+        Assert.Contains("10분", error.Message, StringComparison.Ordinal);
+        Assert.Equal(5, transport.Connections.Count);
     }
 
     [Fact]
@@ -232,6 +248,132 @@ public sealed class P2pSessionCoordinatorTests
     }
 
     [Fact]
+    public async Task Trusted_peer_becomes_online_only_after_a_proof_bound_to_both_challenges_and_the_current_channel()
+    {
+        using var localIdentity = P2pIdentity.Create();
+        using var remoteIdentity = P2pIdentity.Create();
+        var localId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var remoteId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        var trusted = Trusted(remoteId, "학원 PC", remoteIdentity);
+        var transport = new FakeP2pTransport();
+        await using var coordinator = CreateCoordinator(transport);
+        PeerPresenceChangedEventArgs? failed = null;
+        coordinator.PeerPresenceChanged += (_, args) =>
+            failed = args.State == PeerPresenceState.DirectConnectionFailed ? args : failed;
+        await coordinator.StartAsync(Profile("집 PC", localIdentity, trusted, localId), 1);
+        await coordinator.RefreshPeerAsync(remoteId);
+        var connectionId = TrustedConnectionId(localId, remoteId);
+        transport.DeliverConnected(connectionId, remoteIdentity.Profile.StablePeerId);
+        var localChallenge = transport.LastSentPayload<AuthenticatedChallenge>(P2pMessageKinds.AuthenticatedChallenge);
+        var remoteChallenge = new AuthenticatedChallenge(
+            P2pPairing.ProtocolVersion,
+            remoteId,
+            connectionId,
+            Convert.ToBase64String(Enumerable.Repeat((byte)0x42, 32).ToArray()),
+            Now);
+        transport.DeliverControl(connectionId, P2pMessageKinds.AuthenticatedChallenge, remoteChallenge);
+        Assert.False(coordinator.TryGetAuthenticatedConnection(remoteId, out _));
+
+        var wrongChannelProof = P2pSessionAuthentication.SignProof(
+            remoteIdentity,
+            new AuthenticatedProof(
+                P2pPairing.ProtocolVersion,
+                remoteId,
+                localId,
+                connectionId,
+                remoteChallenge.Nonce,
+                localChallenge.Nonce,
+                new string('c', 64),
+                new string('d', 64),
+                Now,
+                string.Empty));
+        transport.DeliverControl(connectionId, P2pMessageKinds.AuthenticatedProof, wrongChannelProof);
+
+        await WaitUntilAsync(() => failed is not null, "채널이 다른 인증 proof를 거부하지 않았습니다.");
+        Assert.False(coordinator.TryGetAuthenticatedConnection(remoteId, out _));
+        Assert.Contains("채널 결합", failed!.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task Malformed_channel_fingerprint_fails_closed_with_the_safe_authentication_error()
+    {
+        using var localIdentity = P2pIdentity.Create();
+        using var remoteIdentity = P2pIdentity.Create();
+        var localId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var remoteId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        var trusted = Trusted(remoteId, "학원 PC", remoteIdentity);
+        var transport = new FakeP2pTransport();
+        await using var coordinator = CreateCoordinator(transport);
+        PeerPresenceChangedEventArgs? failed = null;
+        coordinator.PeerPresenceChanged += (_, args) =>
+            failed = args.State == PeerPresenceState.DirectConnectionFailed ? args : failed;
+        await coordinator.StartAsync(Profile("집 PC", localIdentity, trusted, localId), 1);
+        await coordinator.RefreshPeerAsync(remoteId);
+        var connectionId = TrustedConnectionId(localId, remoteId);
+        transport.DeliverConnected(connectionId, remoteIdentity.Profile.StablePeerId);
+        var localChallenge = transport.LastSentPayload<AuthenticatedChallenge>(P2pMessageKinds.AuthenticatedChallenge);
+        var remoteChallenge = new AuthenticatedChallenge(
+            P2pPairing.ProtocolVersion,
+            remoteId,
+            connectionId,
+            Convert.ToBase64String(Enumerable.Repeat((byte)0x42, 32).ToArray()),
+            Now);
+        transport.DeliverControl(connectionId, P2pMessageKinds.AuthenticatedChallenge, remoteChallenge);
+
+        transport.DeliverControl(
+            connectionId,
+            P2pMessageKinds.AuthenticatedProof,
+            new AuthenticatedProof(
+                P2pPairing.ProtocolVersion,
+                remoteId,
+                localId,
+                connectionId,
+                remoteChallenge.Nonce,
+                localChallenge.Nonce,
+                "not-a-sha256-fingerprint",
+                new string('a', 64),
+                Now,
+                Convert.ToBase64String([1, 2, 3])));
+
+        await WaitUntilAsync(() => failed is not null, "잘못된 채널 지문을 실패 처리하지 않았습니다.");
+        Assert.Contains("채널 결합", failed!.ErrorMessage);
+        Assert.Contains(connectionId, transport.ClosedConnections);
+        Assert.False(coordinator.TryGetAuthenticatedConnection(remoteId, out _));
+    }
+
+    [Fact]
+    public async Task Trusted_authentication_fails_closed_when_the_peer_never_answers_the_v3_challenge()
+    {
+        using var localIdentity = P2pIdentity.Create();
+        using var remoteIdentity = P2pIdentity.Create();
+        var localId = Guid.Parse("00000000-0000-0000-0000-000000000001");
+        var remoteId = Guid.Parse("ffffffff-ffff-ffff-ffff-ffffffffffff");
+        var trusted = Trusted(remoteId, "구버전 PC", remoteIdentity);
+        var transport = new FakeP2pTransport();
+        var options = new P2pSessionCoordinatorOptions(
+            P2pTransportOptions.Default,
+            new FixedTimeProvider(Now),
+            () => 12_345_678,
+            AutoConnectTrustedPeers: false)
+        {
+            AuthenticationRetryDelays = [TimeSpan.Zero]
+        };
+        await using var coordinator = new P2pSessionCoordinator(transport, options);
+        PeerPresenceChangedEventArgs? failed = null;
+        coordinator.PeerPresenceChanged += (_, args) =>
+            failed = args.State == PeerPresenceState.DirectConnectionFailed ? args : failed;
+        await coordinator.StartAsync(Profile("집 PC", localIdentity, trusted, localId), 1);
+        await coordinator.RefreshPeerAsync(remoteId);
+        var connectionId = TrustedConnectionId(localId, remoteId);
+
+        transport.DeliverConnected(connectionId, remoteIdentity.Profile.StablePeerId);
+
+        await WaitUntilAsync(() => failed is not null, "응답 없는 v3 인증을 실패 처리하지 않았습니다.");
+        Assert.Contains("최신 버전", failed!.ErrorMessage);
+        Assert.False(coordinator.TryGetAuthenticatedConnection(remoteId, out _));
+    }
+
+    [Fact]
     public async Task Repeated_refresh_while_connection_is_pending_does_not_open_a_duplicate()
     {
         using var localIdentity = P2pIdentity.Create();
@@ -263,17 +405,13 @@ public sealed class P2pSessionCoordinatorTests
 
         await coordinator.RefreshPeerAsync(remoteId);
         transport.DeliverConnected(connectionId, remoteIdentity.Profile.StablePeerId);
-        var unsigned = new AuthenticatedHello(
-            P2pPairing.ProtocolVersion,
+        CompleteTrustedAuthentication(
+            coordinator,
+            transport,
+            remoteIdentity,
+            localId,
             remoteId,
-            "refresh-online-nonce",
-            Now,
-            "");
-        var signature = remoteIdentity.Sign(BuildAuthenticatedTranscript(connectionId, unsigned));
-        transport.DeliverControl(
-            connectionId,
-            P2pMessageKinds.AuthenticatedHello,
-            unsigned with { Signature = Convert.ToBase64String(signature) });
+            connectionId);
         await WaitUntilAsync(
             () => coordinator.TryGetAuthenticatedConnection(remoteId, out _),
             "신뢰 연결 인증이 완료되지 않았습니다.");
@@ -303,17 +441,13 @@ public sealed class P2pSessionCoordinatorTests
         await coordinator.StartAsync(profile, 1);
         await WaitUntilAsync(() => transport.Connections.Count == 1, "최초 신뢰 연결 시도가 시작되지 않았습니다.");
         transport.DeliverConnected(connectionId, remoteIdentity.Profile.StablePeerId);
-        var unsigned = new AuthenticatedHello(
-            P2pPairing.ProtocolVersion,
+        CompleteTrustedAuthentication(
+            coordinator,
+            transport,
+            remoteIdentity,
+            localId,
             remoteId,
-            "restart-test-nonce",
-            Now,
-            "");
-        var signature = remoteIdentity.Sign(BuildAuthenticatedTranscript(connectionId, unsigned));
-        transport.DeliverControl(
-            connectionId,
-            P2pMessageKinds.AuthenticatedHello,
-            unsigned with { Signature = Convert.ToBase64String(signature) });
+            connectionId);
         await WaitUntilAsync(
             () => coordinator.TryGetAuthenticatedConnection(remoteId, out _),
             "최초 신뢰 연결이 인증되지 않았습니다.");
@@ -452,7 +586,7 @@ public sealed class P2pSessionCoordinatorTests
     }
 
     [Fact]
-    public async Task Valid_signed_session_hello_allows_trusted_transfer_control()
+    public async Task Valid_channel_bound_proof_allows_trusted_transfer_control()
     {
         using var localIdentity = P2pIdentity.Create();
         using var remoteIdentity = P2pIdentity.Create();
@@ -466,27 +600,19 @@ public sealed class P2pSessionCoordinatorTests
         TrustedControlMessageEventArgs? delivered = null;
         coordinator.TrustedControlMessageReceived += (_, args) => delivered = args;
         transport.DeliverConnected(connectionId, remoteIdentity.Profile.StablePeerId);
-        await Task.Delay(650);
-        Assert.Equal(2, transport.SentControls.Count(item =>
-            item.Message.GetProperty("kind").GetString() == P2pMessageKinds.AuthenticatedHello));
-        var unsigned = new AuthenticatedHello(
-            P2pPairing.ProtocolVersion,
+        CompleteTrustedAuthentication(
+            coordinator,
+            transport,
+            remoteIdentity,
+            localProfile.DeviceId,
             remoteId,
-            "remote-nonce",
-            Now,
-            "");
-        var signature = remoteIdentity.Sign(BuildAuthenticatedTranscript(connectionId, unsigned));
-        var signed = unsigned with { Signature = Convert.ToBase64String(signature) };
-
-        transport.DeliverControl(connectionId, P2pMessageKinds.AuthenticatedHello, signed);
-        var helloCountAfterAuthentication = transport.SentControls.Count(item =>
-            item.Message.GetProperty("kind").GetString() == P2pMessageKinds.AuthenticatedHello);
-        transport.DeliverControl(connectionId, P2pMessageKinds.AuthenticatedHello, signed);
+            connectionId);
         transport.DeliverControl(connectionId, "transfer-offer", new { fileName = "allowed.txt" });
 
-        Assert.Equal(3, helloCountAfterAuthentication);
-        Assert.Equal(3, transport.SentControls.Count(item =>
-            item.Message.GetProperty("kind").GetString() == P2pMessageKinds.AuthenticatedHello));
+        Assert.Contains(transport.SentControls, item =>
+            item.Message.GetProperty("kind").GetString() == P2pMessageKinds.AuthenticatedChallenge);
+        Assert.Contains(transport.SentControls, item =>
+            item.Message.GetProperty("kind").GetString() == P2pMessageKinds.AuthenticatedProof);
         Assert.NotNull(delivered);
         Assert.Equal(remoteId, delivered.Peer.DeviceId);
         Assert.Equal("transfer-offer", delivered.Kind);
@@ -662,7 +788,11 @@ public sealed class P2pSessionCoordinatorTests
             displayName.Replace(" ", "-").ToUpperInvariant(),
             identity.Profile.PublicKeySpki,
             Convert.ToBase64String(Guid.NewGuid().ToByteArray()),
-            Now.Add(P2pPairing.CodeLifetime));
+            Now.Add(P2pPairing.CodeLifetime))
+        {
+            LocalDtlsFingerprint = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+            RemoteDtlsFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+        };
 
     private static TrustedPeerProfile Trusted(
         Guid deviceId,
@@ -704,30 +834,44 @@ public sealed class P2pSessionCoordinatorTests
         var left = local.ToString("N");
         var right = remote.ToString("N");
         return string.CompareOrdinal(left, right) < 0
-            ? $"session-v1-{left}-{right}"
-            : $"session-v1-{right}-{left}";
+            ? $"session-v3-{left}-{right}"
+            : $"session-v3-{right}-{left}";
     }
 
-    private static byte[] BuildAuthenticatedTranscript(
-        string connectionId,
-        AuthenticatedHello hello)
+    private static void CompleteTrustedAuthentication(
+        P2pSessionCoordinator coordinator,
+        FakeP2pTransport transport,
+        P2pIdentity remoteIdentity,
+        Guid localDeviceId,
+        Guid remoteDeviceId,
+        string connectionId)
     {
-        using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
-        writer.Write(hello.ProtocolVersion);
-        writer.Write(hello.DeviceId.ToByteArray());
-        WriteString(writer, connectionId);
-        WriteString(writer, hello.Nonce);
-        writer.Write(hello.CreatedAtUtc.UtcTicks);
-        writer.Flush();
-        return stream.ToArray();
-    }
-
-    private static void WriteString(BinaryWriter writer, string value)
-    {
-        var bytes = Encoding.UTF8.GetBytes(value);
-        writer.Write(bytes.Length);
-        writer.Write(bytes);
+        var localChallenge = transport.LastSentPayload<AuthenticatedChallenge>(
+            P2pMessageKinds.AuthenticatedChallenge);
+        var remoteChallenge = new AuthenticatedChallenge(
+            P2pPairing.ProtocolVersion,
+            remoteDeviceId,
+            connectionId,
+            Convert.ToBase64String(Enumerable.Repeat((byte)0x5a, 32).ToArray()),
+            Now);
+        transport.DeliverControl(
+            connectionId,
+            P2pMessageKinds.AuthenticatedChallenge,
+            remoteChallenge);
+        var proof = P2pSessionAuthentication.SignProof(
+            remoteIdentity,
+            new AuthenticatedProof(
+                P2pPairing.ProtocolVersion,
+                remoteDeviceId,
+                localDeviceId,
+                connectionId,
+                remoteChallenge.Nonce,
+                localChallenge.Nonce,
+                "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+                "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+                Now,
+                string.Empty));
+        transport.DeliverControl(connectionId, P2pMessageKinds.AuthenticatedProof, proof);
     }
 
     private sealed class FixedTimeProvider(DateTimeOffset now) : TimeProvider

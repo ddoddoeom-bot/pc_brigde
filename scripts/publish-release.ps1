@@ -7,7 +7,8 @@ param(
     [string]$CertificatePath,
     [string]$CertificatePasswordEnvironmentVariable = "PCBRIDGE_SIGNING_PASSWORD",
     [string]$TimestampUrl = "http://timestamp.digicert.com",
-    [string]$SignToolPath
+    [string]$SignToolPath,
+    [switch]$RequireTrustedSignature
 )
 
 $ErrorActionPreference = "Stop"
@@ -25,6 +26,12 @@ foreach ($requiredScript in @($incrementScript, $PortableScript, $InstallerScrip
     if (-not (Test-Path -LiteralPath $requiredScript -PathType Leaf)) {
         throw "공식 배포 스크립트를 찾을 수 없습니다: $requiredScript"
     }
+}
+if ($RequireTrustedSignature -and [string]::IsNullOrWhiteSpace($CertificatePath)) {
+    throw "신뢰 코드 서명 인증서가 필요합니다. -CertificatePath를 지정하세요."
+}
+if ($RequireTrustedSignature -and -not (Test-Path -LiteralPath $CertificatePath -PathType Leaf)) {
+    throw "신뢰 코드 서명 인증서를 찾을 수 없습니다: $CertificatePath"
 }
 
 $releaseVersion = & $incrementScript -VersionProps $VersionProps

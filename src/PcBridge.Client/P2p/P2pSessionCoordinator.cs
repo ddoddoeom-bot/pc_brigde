@@ -2,7 +2,6 @@ using PcBridge.Core.P2p;
 using PcBridge.Core.Security;
 using System.IO;
 using System.Security.Cryptography;
-using System.Text;
 using System.Text.Json;
 
 namespace PcBridge.Client.P2p;
@@ -10,20 +9,13 @@ namespace PcBridge.Client.P2p;
 public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposable
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
-    private static readonly TimeSpan AuthenticatedHelloLifetime = TimeSpan.FromMinutes(2);
+    private static readonly TimeSpan AuthenticationMessageLifetime = TimeSpan.FromMinutes(2);
     private static readonly TimeSpan PendingConnectionPollDelay = TimeSpan.FromSeconds(1);
     private static readonly TimeSpan[] AcceptedApprovalRepeatDelays =
         [TimeSpan.Zero, TimeSpan.FromMilliseconds(150), TimeSpan.FromMilliseconds(300)];
-    private static readonly TimeSpan[] AuthenticatedHelloRepeatDelays =
-        [
-            TimeSpan.Zero,
-            TimeSpan.FromMilliseconds(500),
-            TimeSpan.FromSeconds(1),
-            TimeSpan.FromSeconds(2),
-            TimeSpan.FromSeconds(3)
-        ];
     private readonly IP2pTransport _transport;
     private readonly P2pSessionCoordinatorOptions _options;
+    private readonly PairingAttemptLimiter _pairingAttemptLimiter;
     private readonly Dictionary<string, PairingSession> _pairingsByConnection = [];
     private readonly Dictionary<Guid, PairingSession> _pairingsByRequest = [];
     private readonly Dictionary<string, TrustedSession> _trustedSessions = [];
@@ -44,6 +36,10 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
     {
         _transport = transport ?? throw new ArgumentNullException(nameof(transport));
         _options = options ?? P2pSessionCoordinatorOptions.Default;
+        _pairingAttemptLimiter = new PairingAttemptLimiter(
+            _options.TimeProvider,
+            _options.MaximumPairingCodeAttempts,
+            _options.PairingCodeAttemptWindow);
     }
 
     public PortableProfile Profile { get; private set; } = null!;
@@ -164,6 +160,7 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
     {
         EnsureStarted();
         var pairingPeerId = P2pPairing.CreatePairingPeerId(code);
+        _pairingAttemptLimiter.RecordAttempt();
         var connectionId = PairingConnectionId(code);
         if (_pairingsByConnection.ContainsKey(connectionId))
         {
@@ -375,6 +372,14 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
 
                 pairing.DirectValidated = true;
                 pairing.RemotePeerId = args.RemotePeerId;
+                pairing.ChannelBinding = DtlsChannelBinding.Create(
+                    args.LocalDtlsFingerprint!,
+                    args.RemoteDtlsFingerprint!);
+                pairing.LocalHello = pairing.LocalHello with
+                {
+                    LocalDtlsFingerprint = pairing.ChannelBinding.LocalFingerprint,
+                    RemoteDtlsFingerprint = pairing.ChannelBinding.RemoteFingerprint
+                };
                 await SendWireAsync(
                     pairing.ConnectionId,
                     P2pMessageKinds.PairingHello,
@@ -415,9 +420,18 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
                 return;
             }
 
-            var session = new TrustedSession(args.ConnectionId, trustedPeer, args.RemotePeerId);
+            var channelBinding = DtlsChannelBinding.Create(
+                args.LocalDtlsFingerprint!,
+                args.RemoteDtlsFingerprint!);
+            var session = new TrustedSession(
+                args.ConnectionId,
+                trustedPeer,
+                args.RemotePeerId,
+                channelBinding,
+                Convert.ToBase64String(RandomNumberGenerator.GetBytes(32)),
+                _options.TimeProvider.GetUtcNow());
             _trustedSessions[args.ConnectionId] = session;
-            await SendAuthenticatedHelloRepeatedlyAsync(session, _shutdown.Token);
+            await SendAuthenticatedChallengeRepeatedlyAsync(session, _shutdown.Token);
         }
         else if (args.State == P2pConnectionState.Failed)
         {
@@ -494,12 +508,20 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
             {
                 return;
             }
-            if (kind == P2pMessageKinds.AuthenticatedHello)
+            if (kind == P2pMessageKinds.AuthenticatedChallenge)
             {
-                await ReceiveAuthenticatedHelloAsync(
+                await ReceiveAuthenticatedChallengeAsync(
                     trusted,
-                    payload.Deserialize<AuthenticatedHello>(JsonOptions)
-                        ?? throw new InvalidDataException("인증 정보가 없습니다."));
+                    payload.Deserialize<AuthenticatedChallenge>(JsonOptions)
+                        ?? throw new InvalidDataException("인증 challenge가 없습니다."));
+                return;
+            }
+            if (kind == P2pMessageKinds.AuthenticatedProof)
+            {
+                await ReceiveAuthenticatedProofAsync(
+                    trusted,
+                    payload.Deserialize<AuthenticatedProof>(JsonOptions)
+                        ?? throw new InvalidDataException("인증 proof가 없습니다."));
                 return;
             }
             if (!trusted.Authenticated)
@@ -692,6 +714,7 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
         Profile = ConnectionSpaceProfiles.AddApprovedPeer(Profile, trusted, space);
         trusted = Profile.TrustedPeers![remote.DeviceId];
         session.Terminal = true;
+        _pairingAttemptLimiter.Reset();
         ProfileChanged?.Invoke(this, new ProfileChangedEventArgs(Profile));
         PairingUpdated?.Invoke(this, new PairingUpdatedEventArgs(
             session.RequestId,
@@ -836,111 +859,153 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
         }
     }
 
-    private async Task SendAuthenticatedHelloAsync(TrustedSession session, CancellationToken ct)
-    {
-        var nonce = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
-        var createdAt = _options.TimeProvider.GetUtcNow();
-        var unsigned = new AuthenticatedHello(
-            P2pPairing.ProtocolVersion,
-            Profile.DeviceId,
-            nonce,
-            createdAt,
-            "");
-        var signature = RequireIdentity().Sign(BuildAuthenticatedTranscript(session.ConnectionId, unsigned));
-        await SendWireAsync(
+    private Task SendAuthenticatedChallengeAsync(TrustedSession session, CancellationToken ct) =>
+        SendWireAsync(
             session.ConnectionId,
-            P2pMessageKinds.AuthenticatedHello,
-            unsigned with { Signature = Convert.ToBase64String(signature) },
+            P2pMessageKinds.AuthenticatedChallenge,
+            new AuthenticatedChallenge(
+                P2pPairing.ProtocolVersion,
+                Profile.DeviceId,
+                session.ConnectionId,
+                session.LocalNonce,
+                session.CreatedAtUtc),
             ct);
-    }
 
-    private async Task SendAuthenticatedHelloRepeatedlyAsync(
+    private async Task SendAuthenticatedChallengeRepeatedlyAsync(
         TrustedSession session,
         CancellationToken ct)
     {
-        foreach (var delay in AuthenticatedHelloRepeatDelays)
+        foreach (var delay in _options.AuthenticationRetryDelays)
         {
             if (delay > TimeSpan.Zero)
-            {
                 await Task.Delay(delay, ct);
-            }
-            if (session.Authenticated)
-            {
+            if (session.Authenticated || !_trustedSessions.ContainsKey(session.ConnectionId))
                 return;
-            }
-            await SendAuthenticatedHelloAsync(session, ct);
+            await SendAuthenticatedChallengeAsync(session, ct);
+        }
+        if (!session.Authenticated &&
+            _trustedSessions.TryGetValue(session.ConnectionId, out var current) &&
+            ReferenceEquals(current, session))
+        {
+            await FailTrustedAuthenticationAsync(session);
         }
     }
 
-    private async Task ReceiveAuthenticatedHelloAsync(
+    private async Task ReceiveAuthenticatedChallengeAsync(
         TrustedSession session,
-        AuthenticatedHello hello)
+        AuthenticatedChallenge challenge)
     {
         if (session.Authenticated)
-        {
             return;
-        }
-
-        var age = _options.TimeProvider.GetUtcNow() - hello.CreatedAtUtc;
-        if (hello.ProtocolVersion != P2pPairing.ProtocolVersion ||
-            hello.DeviceId != session.Peer.DeviceId ||
-            age.Duration() > AuthenticatedHelloLifetime ||
+        var age = _options.TimeProvider.GetUtcNow() - challenge.CreatedAtUtc;
+        if (challenge.ProtocolVersion != P2pPairing.ProtocolVersion ||
+            challenge.DeviceId != session.Peer.DeviceId ||
+            !string.Equals(challenge.ConnectionId, session.ConnectionId, StringComparison.Ordinal) ||
+            age.Duration() > AuthenticationMessageLifetime ||
+            !IsValidAuthenticationNonce(challenge.Nonce) ||
             !string.Equals(session.Peer.StablePeerId, session.RemotePeerId, StringComparison.Ordinal) ||
-            !VerifyAuthenticatedHello(session, hello))
+            (session.RemoteNonce is not null &&
+             !string.Equals(session.RemoteNonce, challenge.Nonce, StringComparison.Ordinal)))
         {
-            EndTrustedConnectionAttempt(session.ConnectionId);
-            RaisePresence(
-                session.Peer,
-                session.ConnectionId,
-                PeerPresenceState.DirectConnectionFailed,
-                "상대 PC의 신원을 확인할 수 없습니다.");
+            await FailTrustedAuthenticationAsync(session);
             return;
         }
 
-        // The remote hello can arrive while the connected event is still creating this
-        // side's trusted session. Reply once after validation so a hello lost to that
-        // race is recovered without creating an endless echo loop.
-        await SendAuthenticatedHelloAsync(session, _shutdown.Token);
+        session.RemoteNonce = challenge.Nonce;
+        await SendAuthenticatedProofAsync(session, _shutdown.Token);
+    }
+
+    private async Task SendAuthenticatedProofAsync(TrustedSession session, CancellationToken ct)
+    {
+        if (session.RemoteNonce is null)
+            return;
+        var unsigned = new AuthenticatedProof(
+            P2pPairing.ProtocolVersion,
+            Profile.DeviceId,
+            session.Peer.DeviceId,
+            session.ConnectionId,
+            session.LocalNonce,
+            session.RemoteNonce,
+            session.ChannelBinding.LocalFingerprint,
+            session.ChannelBinding.RemoteFingerprint,
+            _options.TimeProvider.GetUtcNow(),
+            string.Empty);
+        await SendWireAsync(
+            session.ConnectionId,
+            P2pMessageKinds.AuthenticatedProof,
+            P2pSessionAuthentication.SignProof(RequireIdentity(), unsigned),
+            ct);
+    }
+
+    private async Task ReceiveAuthenticatedProofAsync(
+        TrustedSession session,
+        AuthenticatedProof proof)
+    {
+        if (session.Authenticated)
+            return;
+        if (!IsValidAuthenticatedProof(session, proof))
+        {
+            await FailTrustedAuthenticationAsync(session);
+            return;
+        }
+
+        await SendAuthenticatedProofAsync(session, _shutdown.Token);
         session.Authenticated = true;
         EndTrustedConnectionAttempt(session.ConnectionId);
         RaisePresence(session.Peer, session.ConnectionId, PeerPresenceState.Online);
     }
 
-    private static bool VerifyAuthenticatedHello(TrustedSession session, AuthenticatedHello hello)
+    private bool IsValidAuthenticatedProof(TrustedSession session, AuthenticatedProof proof)
     {
         try
         {
-            return P2pIdentity.Verify(
-                session.Peer.PublicKeySpki,
-                BuildAuthenticatedTranscript(session.ConnectionId, hello),
-                Convert.FromBase64String(hello.Signature));
+            var age = _options.TimeProvider.GetUtcNow() - proof.CreatedAtUtc;
+            return session.RemoteNonce is not null &&
+                proof.ProtocolVersion == P2pPairing.ProtocolVersion &&
+                proof.DeviceId == session.Peer.DeviceId &&
+                proof.RemoteDeviceId == Profile.DeviceId &&
+                string.Equals(proof.ConnectionId, session.ConnectionId, StringComparison.Ordinal) &&
+                string.Equals(proof.LocalNonce, session.RemoteNonce, StringComparison.Ordinal) &&
+                string.Equals(proof.RemoteNonce, session.LocalNonce, StringComparison.Ordinal) &&
+                string.Equals(
+                    DtlsChannelBinding.NormalizeSha256(proof.LocalDtlsFingerprint),
+                    session.ChannelBinding.RemoteFingerprint,
+                    StringComparison.Ordinal) &&
+                string.Equals(
+                    DtlsChannelBinding.NormalizeSha256(proof.RemoteDtlsFingerprint),
+                    session.ChannelBinding.LocalFingerprint,
+                    StringComparison.Ordinal) &&
+                age.Duration() <= AuthenticationMessageLifetime &&
+                P2pSessionAuthentication.VerifyProof(session.Peer.PublicKeySpki, proof);
         }
-        catch (FormatException)
+        catch (Exception exception) when (exception is ArgumentException or FormatException)
         {
             return false;
         }
     }
 
-    private static byte[] BuildAuthenticatedTranscript(
-        string connectionId,
-        AuthenticatedHello hello)
+    private async Task FailTrustedAuthenticationAsync(TrustedSession session)
     {
-        using var stream = new MemoryStream();
-        using var writer = new BinaryWriter(stream, Encoding.UTF8, leaveOpen: true);
-        writer.Write(hello.ProtocolVersion);
-        writer.Write(hello.DeviceId.ToByteArray());
-        WriteString(writer, connectionId);
-        WriteString(writer, hello.Nonce);
-        writer.Write(hello.CreatedAtUtc.UtcTicks);
-        writer.Flush();
-        return stream.ToArray();
+        EndTrustedConnectionAttempt(session.ConnectionId);
+        _trustedSessions.Remove(session.ConnectionId);
+        RaisePresence(
+            session.Peer,
+            session.ConnectionId,
+            PeerPresenceState.DirectConnectionFailed,
+            "상대 PC의 채널 결합 신원을 확인할 수 없습니다. 양쪽 PC를 최신 버전으로 업데이트하세요.");
+        await _transport.CloseConnectionAsync(session.ConnectionId, _shutdown.Token);
     }
 
-    private static void WriteString(BinaryWriter writer, string value)
+    private static bool IsValidAuthenticationNonce(string nonce)
     {
-        var bytes = Encoding.UTF8.GetBytes(value);
-        writer.Write(bytes.Length);
-        writer.Write(bytes);
+        try
+        {
+            return Convert.FromBase64String(nonce).Length == 32;
+        }
+        catch (FormatException)
+        {
+            return false;
+        }
     }
 
     private Task SendWireAsync(
@@ -1000,19 +1065,32 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
         }
     }
 
-    private static string? ValidateDirectPath(P2pConnectionChangedEventArgs args) =>
-        DirectIcePolicy.ValidateCandidateType(args.LocalCandidateType ?? "") ??
-        DirectIcePolicy.ValidateCandidateType(args.RemoteCandidateType ?? "");
+    private static string? ValidateDirectPath(P2pConnectionChangedEventArgs args)
+    {
+        var candidateError = DirectIcePolicy.ValidateCandidateType(args.LocalCandidateType ?? "") ??
+            DirectIcePolicy.ValidateCandidateType(args.RemoteCandidateType ?? "");
+        if (candidateError is not null)
+            return candidateError;
+        try
+        {
+            _ = DtlsChannelBinding.Create(args.LocalDtlsFingerprint!, args.RemoteDtlsFingerprint!);
+            return null;
+        }
+        catch (ArgumentException)
+        {
+            return "WebRTC 연결 인증서 지문을 확인할 수 없습니다.";
+        }
+    }
 
-    private static string PairingConnectionId(string code) => "pair-v2-" + code;
+    private static string PairingConnectionId(string code) => "pair-v3-" + code;
 
     private static string TrustedConnectionId(Guid local, Guid remote)
     {
         var left = local.ToString("N");
         var right = remote.ToString("N");
         return string.CompareOrdinal(left, right) < 0
-            ? $"session-v1-{left}-{right}"
-            : $"session-v1-{right}-{left}";
+            ? $"session-v3-{left}-{right}"
+            : $"session-v3-{right}-{left}";
     }
 
     private static bool ShouldInitiate(Guid local, Guid remote) =>
@@ -1042,8 +1120,9 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
         public string ConnectionId { get; } = connectionId;
         public string Code { get; } = code;
         public PairingRole Role { get; } = role;
-        public PairingHello LocalHello { get; } = localHello;
+        public PairingHello LocalHello { get; set; } = localHello;
         public PairingHello? RemoteHello { get; set; }
+        public DtlsChannelBinding? ChannelBinding { get; set; }
         public string? RemotePeerId { get; set; }
         public string? VerificationNumber { get; set; }
         public bool DirectValidated { get; set; }
@@ -1055,11 +1134,18 @@ public sealed class P2pSessionCoordinator : ITrustedPeerSession, IAsyncDisposabl
     private sealed class TrustedSession(
         string connectionId,
         TrustedPeerProfile peer,
-        string remotePeerId)
+        string remotePeerId,
+        DtlsChannelBinding channelBinding,
+        string localNonce,
+        DateTimeOffset createdAtUtc)
     {
         public string ConnectionId { get; } = connectionId;
         public TrustedPeerProfile Peer { get; } = peer;
         public string RemotePeerId { get; } = remotePeerId;
+        public DtlsChannelBinding ChannelBinding { get; } = channelBinding;
+        public string LocalNonce { get; } = localNonce;
+        public DateTimeOffset CreatedAtUtc { get; } = createdAtUtc;
+        public string? RemoteNonce { get; set; }
         public bool Authenticated { get; set; }
     }
 }

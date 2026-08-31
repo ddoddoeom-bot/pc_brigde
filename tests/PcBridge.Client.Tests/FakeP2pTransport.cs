@@ -14,6 +14,7 @@ internal sealed class FakeP2pTransport : IP2pTransport
 
     public List<string> RegisteredPeerIds { get; } = [];
     public ConcurrentQueue<(string ConnectionId, string RemotePeerId)> Connections { get; } = [];
+    public ConcurrentQueue<string> ClosedConnections { get; } = [];
     public List<(string ConnectionId, JsonElement Message)> SentControls { get; } = [];
     public List<(string ConnectionId, Guid TransferId, long Sequence, long Offset, byte[] Data)> SentChunks { get; } = [];
     public P2pTransportOptions? StartedOptions { get; private set; }
@@ -100,8 +101,11 @@ internal sealed class FakeP2pTransport : IP2pTransport
         SentChunks.Add((connectionId, transferId, sequence, offset, data.ToArray()));
     }
 
-    public Task CloseConnectionAsync(string connectionId, CancellationToken ct = default) =>
-        Task.CompletedTask;
+    public Task CloseConnectionAsync(string connectionId, CancellationToken ct = default)
+    {
+        ClosedConnections.Enqueue(connectionId);
+        return Task.CompletedTask;
+    }
 
     public ValueTask DisposeAsync() => ValueTask.CompletedTask;
 
@@ -109,14 +113,18 @@ internal sealed class FakeP2pTransport : IP2pTransport
         string connectionId,
         string remotePeerId,
         string localCandidateType = "host",
-        string remoteCandidateType = "srflx") =>
+        string remoteCandidateType = "srflx",
+        string localDtlsFingerprint = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+        string remoteDtlsFingerprint = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb") =>
         ConnectionChanged?.Invoke(this, new P2pConnectionChangedEventArgs(
             connectionId,
             remotePeerId,
             P2pConnectionState.Connected,
             localCandidateType,
             remoteCandidateType,
-            null));
+            null,
+            localDtlsFingerprint,
+            remoteDtlsFingerprint));
 
     public void DeliverFailed(string connectionId, string remotePeerId, string errorMessage) =>
         ConnectionChanged?.Invoke(this, new P2pConnectionChangedEventArgs(

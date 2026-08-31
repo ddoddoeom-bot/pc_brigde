@@ -76,6 +76,33 @@ public sealed class ReleaseVersionScriptTests : IDisposable
         Assert.Equal(expected, await File.ReadAllTextAsync(Path.Combine(_root, "installer-signing.txt")));
     }
 
+    [Fact]
+    public async Task Required_trusted_signing_fails_before_version_increment_or_publish_without_a_certificate()
+    {
+        Directory.CreateDirectory(_root);
+        var versionProps = Path.Combine(_root, "Directory.Build.props");
+        await File.WriteAllTextAsync(versionProps, Props("0.7.0"));
+        var portableProbe = Path.Combine(_root, "portable-probe.ps1");
+        var installerProbe = Path.Combine(_root, "installer-probe.ps1");
+        await File.WriteAllTextAsync(portableProbe, ProbeScript(versionProps, "portable-version.txt"));
+        await File.WriteAllTextAsync(installerProbe, ProbeScript(versionProps, "installer-version.txt"));
+        var script = Path.Combine(FindWorkspaceRoot(), "scripts", "publish-release.ps1");
+
+        var result = await RunPowerShellResultAsync(
+            script,
+            "-VersionProps", versionProps,
+            "-PortableScript", portableProbe,
+            "-InstallerScript", installerProbe,
+            "-OutputRoot", _root,
+            "-RequireTrustedSignature");
+
+        Assert.NotEqual(0, result.ExitCode);
+        Assert.Contains("-CertificatePath", result.Output, StringComparison.Ordinal);
+        AssertVersion(versionProps, "0.7.0");
+        Assert.False(File.Exists(Path.Combine(_root, "portable-version.txt")));
+        Assert.False(File.Exists(Path.Combine(_root, "installer-version.txt")));
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);
@@ -103,6 +130,14 @@ public sealed class ReleaseVersionScriptTests : IDisposable
 
     private static async Task RunPowerShellAsync(string script, params string[] arguments)
     {
+        var result = await RunPowerShellResultAsync(script, arguments);
+        Assert.True(result.ExitCode == 0, $"PowerShell exit {result.ExitCode}\n{result.Output}");
+    }
+
+    private static async Task<(int ExitCode, string Output)> RunPowerShellResultAsync(
+        string script,
+        params string[] arguments)
+    {
         var startInfo = new ProcessStartInfo("powershell.exe")
         {
             RedirectStandardOutput = true,
@@ -122,9 +157,8 @@ public sealed class ReleaseVersionScriptTests : IDisposable
         var outputTask = process.StandardOutput.ReadToEndAsync();
         var errorTask = process.StandardError.ReadToEndAsync();
         await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(15));
-        var output = await outputTask;
-        var error = await errorTask;
-        Assert.True(process.ExitCode == 0, $"PowerShell exit {process.ExitCode}\n{output}\n{error}");
+        var output = await outputTask + await errorTask;
+        return (process.ExitCode, output);
     }
 
     private static string FindWorkspaceRoot()

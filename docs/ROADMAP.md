@@ -1,12 +1,12 @@
 # PC Bridge 로드맵
 
-최종 갱신: 2026-08-30
+최종 갱신: 2026-08-31
 
 ## 현재 상태
 
-**v0.7 보내기 화면 좌우 그리드 정렬 및 v0.6 헤더 선명도 유지 — 신뢰 코드서명과 실제 A/B 장시간 전송 실기 검증 대기**
+**v0.8 WebRTC 채널 결합 인증 구현 — 신뢰 코드서명과 실제 A/B 장시간 전송 실기 검증 대기**
 
-시안 1의 카드 전체 다중 선택, 전체 선택·전체 해제, 명시적 선택 요약과 직접 P2P 전용 규칙을 유지한다. v0.7에서는 좌우 제목 행의 높이를 공유해 `받을 PC 선택`을 기준으로 제목과 실선·점선 패널의 상·하 그리드를 일치시켰다. v0.6의 256px PNG 고품질 헤더와 v0.5의 P2P·Vault 보안 보강, 기존 데이터 보존 정책도 그대로 유지한다. 현재 앱 버전은 0.7.0, MSI 설치 순서용 호환 버전은 1.7.0이다. 신뢰 코드서명 인증서 적용과 두 물리 PC의 128MiB 이상 장시간 전송·네트워크 단절은 최종 배포 게이트로 남긴다.
+시안 1의 카드 전체 다중 선택, 전체 선택·전체 해제, 명시적 선택 요약과 P2P 전용 규칙을 유지한다. v0.8에서는 WebRTC DTLS 지문과 양쪽 연결 난수, 저장된 ECDSA 장치 키를 결합해 신호 서버 MITM과 과거 인증 proof 재전송을 차단한다. 페어링 승인도 같은 채널 지문에 묶고 코드 입력을 10분당 5회로 제한했으며, 설정의 중첩 스크롤과 빈 목록을 정리했다. 기존 Vault·PIN·신뢰 PC·연결 공간·기록은 바꾸지 않는다. 현재 앱 버전은 0.8.0, MSI 설치 순서용 호환 버전은 1.8.0이다. 신뢰 코드서명 인증서 적용과 두 물리 PC의 128MiB 이상 장시간 전송·네트워크 단절은 최종 배포 게이트로 남긴다.
 
 상세 실행 문서:
 
@@ -16,6 +16,8 @@
 - v0.3 구현 계획: `docs/superpowers/plans/2026-08-28-pc-bridge-lifecycle-reconnect-version.md`
 - v0.5 보안 명세: `docs/superpowers/specs/2026-08-28-pc-bridge-security-hardening-design.md`
 - v0.5 구현 계획: `docs/superpowers/plans/2026-08-28-pc-bridge-security-hardening.md`
+- v0.8 채널 결합 명세: `docs/superpowers/specs/2026-08-31-pc-bridge-channel-bound-security-design.md`
+- v0.8 구현 계획: `docs/superpowers/plans/2026-08-31-pc-bridge-channel-bound-security.md`
 - 다음 작업 체크리스트: `docs/NEXT_BUILD_TODO.md`
 - 현재 깨끗한 후보: `artifacts/.staging-command-refresh-final-20260825/PCBridge-Portable.zip`
 - 현재 표준 배포본: `artifacts/PCBridge-Portable.zip`
@@ -109,6 +111,20 @@
 - [x] 포터블 ZIP 사용자 데이터·외부 엔진 파일 미포함 및 v0.5.0/1.5.0 버전 확인
 - [ ] 신뢰 코드서명 인증서로 EXE/MSI를 서명하고 Authenticode `Valid` 확인
 - [ ] 두 물리 PC에서 동일 v0.5 해시, 기존 신뢰 관계 유지, 대용량 왕복 전송 확인
+
+### 6단계 — v0.8 채널 결합 인증
+
+- [x] 실제 WebRTC SHA-256 DTLS 지문을 로컬·원격 방향으로 추출
+- [x] 양쪽 32바이트 challenge, DTLS 지문, 장치·연결 ID를 ECDSA proof로 결합
+- [x] 신호 서버 MITM 형태의 다른 채널 릴레이와 과거 proof 재사용 거부
+- [x] 페어링 hello·승인 서명·4자리 확인번호를 같은 DTLS 채널에 결합
+- [x] 연결 코드 입력 10분당 5회 제한과 무응답 구버전 인증 종료
+- [x] 설정 중첩 스크롤 제거, 빈 목록 숨김, 호스트·게스트 공통 확인번호 표시
+- [x] Core 101 + Client 157 + Server 7 = 전체 265개 테스트 통과
+- [x] 실제 PeerJS 페어링·자동 재연결·8MiB 전송과 WPF 설정 휠 스크롤 확인
+- [x] v0.8.0 포터블 ZIP과 MSI 호환 버전 1.8.0 생성
+- [ ] 신뢰 코드서명 인증서로 EXE/MSI를 서명하고 Authenticode `Valid` 확인
+- [ ] 두 물리 PC를 같은 v0.8 빌드로 교체해 기존 신뢰 관계 자동 온라인 확인
 
 ## 이후 후보
 

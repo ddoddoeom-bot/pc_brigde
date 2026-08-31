@@ -36,7 +36,9 @@ public sealed class P2pConnectionChangedEventArgs(
     P2pConnectionState state,
     string? localCandidateType,
     string? remoteCandidateType,
-    string? errorMessage) : EventArgs
+    string? errorMessage,
+    string? localDtlsFingerprint = null,
+    string? remoteDtlsFingerprint = null) : EventArgs
 {
     public string ConnectionId { get; } = connectionId;
     public string RemotePeerId { get; } = remotePeerId;
@@ -44,6 +46,8 @@ public sealed class P2pConnectionChangedEventArgs(
     public string? LocalCandidateType { get; } = localCandidateType;
     public string? RemoteCandidateType { get; } = remoteCandidateType;
     public string? ErrorMessage { get; } = errorMessage;
+    public string? LocalDtlsFingerprint { get; } = localDtlsFingerprint;
+    public string? RemoteDtlsFingerprint { get; } = remoteDtlsFingerprint;
 }
 
 public sealed class P2pControlMessageEventArgs(string connectionId, string json) : EventArgs

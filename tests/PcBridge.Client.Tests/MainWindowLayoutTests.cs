@@ -272,6 +272,47 @@ public sealed class MainWindowLayoutTests
     }
 
     [Fact]
+    public void Settings_pairing_requests_use_the_outer_scroller_and_hide_empty_sections()
+    {
+        var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var pairingList = document.Descendants().Single(element =>
+            element.Attribute("AutomationProperties.AutomationId")?.Value == "PairingRequestList");
+        var template = pairingList.Elements().Single(element => element.Name.LocalName == "ListBox.Template");
+
+        Assert.DoesNotContain(template.Descendants(), element => element.Name.LocalName == "ScrollViewer");
+        Assert.Contains(template.Descendants(), element => element.Name.LocalName == "ItemsPresenter");
+
+        var emptyAware = document.Descendants().Where(element =>
+            element.Attribute(xaml + "Name")?.Value is "JoinedSpacesSection" or "PairingRequestsSection").ToArray();
+        Assert.Equal(2, emptyAware.Length);
+        Assert.All(emptyAware, section => Assert.Contains(section.Descendants(), element =>
+            element.Name.LocalName == "DataTrigger" &&
+            element.Attribute("Value")?.Value == "0" &&
+            element.Attribute("Binding")?.Value?.Contains(".Count", StringComparison.Ordinal) == true));
+
+        var source = File.ReadAllText(FindSourceFile());
+        Assert.Contains("양쪽 PC에 표시된 4자리 확인번호", source, StringComparison.Ordinal);
+        Assert.Contains("번호 확인 후 승인", source, StringComparison.Ordinal);
+        Assert.Contains("PC 간 P2P 전송 · 수신 승인 필요 · 받은 파일 암호화 안 함", source, StringComparison.Ordinal);
+        Assert.DoesNotContain("PeerJS Cloud는", source, StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void Pairing_verification_summary_is_visible_to_hosts_and_guests()
+    {
+        var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
+        var summary = Assert.Single(document.Descendants(), element =>
+            element.Attribute("Text")?.Value == "{Binding ActivePairingSummary}");
+
+        Assert.DoesNotContain(summary.Ancestors(), ancestor =>
+            ancestor.Elements().Where(element =>
+                element.Name.LocalName.EndsWith(".Style", StringComparison.Ordinal)).Descendants().Any(element =>
+                element.Name.LocalName == "DataTrigger" &&
+                element.Attribute("Binding")?.Value == "{Binding HasOwnedSpace}"));
+    }
+
+    [Fact]
     public void Mutable_action_buttons_bind_to_explicit_immediate_availability_state()
     {
         var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
@@ -279,7 +320,7 @@ public sealed class MainWindowLayoutTests
         AssertButtonAvailability(document, "내 연결 공간 만들기", "CanCreateOwnedSpace");
         AssertButtonAvailability(document, "게스트 초대 코드 만들기", "CanCreatePairingRequest");
         AssertButtonAvailability(document, "연결 공간 참여", "CanJoinPairing");
-        AssertButtonAvailability(document, "선택한 요청 승인", "HasSelectedPairing");
+        AssertButtonAvailability(document, "번호 확인 후 승인", "HasSelectedPairing");
 
         var incomingButtons = document.Descendants()
             .Where(element => element.Name.LocalName == "Button" &&

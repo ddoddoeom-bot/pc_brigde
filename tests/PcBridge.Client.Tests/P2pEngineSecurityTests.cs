@@ -9,7 +9,7 @@ namespace PcBridge.Client.Tests;
 public sealed class P2pEngineSecurityTests
 {
     private const string ApprovedEngineSha256 =
-        "1368A32440E0EF2BC6E1AD244BF5D7F296362B25856659114D7AF6EC794ED4F5";
+        "591F229F299217016107F1649920C99C698565F7F1A9994B1F0835297663AF4A";
     private const string ApprovedPeerJsSha256 =
         "7604D8C31BEC4F134B0D15C2D80B1D095EA18AF005354F439F14291FCD7B4168";
 
@@ -177,6 +177,8 @@ public sealed class P2pEngineSecurityTests
 
             AssertDirect(leftPath);
             AssertDirect(rightPath);
+            Assert.Equal(leftPath.LocalDtlsFingerprint, rightPath.RemoteDtlsFingerprint);
+            Assert.Equal(leftPath.RemoteDtlsFingerprint, rightPath.LocalDtlsFingerprint);
 
             const int length = 1024 * 1024;
             var expected = new byte[length];
@@ -356,6 +358,11 @@ public sealed class P2pEngineSecurityTests
         Assert.NotNull(path.RemoteCandidateType);
         Assert.NotEqual("relay", path.LocalCandidateType);
         Assert.NotEqual("relay", path.RemoteCandidateType);
+        Assert.NotNull(path.LocalDtlsFingerprint);
+        Assert.NotNull(path.RemoteDtlsFingerprint);
+        _ = PcBridge.Core.P2p.DtlsChannelBinding.Create(
+            path.LocalDtlsFingerprint,
+            path.RemoteDtlsFingerprint);
     }
 
     private static void TryDeleteTestDirectory(string path)

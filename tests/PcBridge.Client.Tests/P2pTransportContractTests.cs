@@ -38,6 +38,23 @@ public sealed class P2pTransportContractTests
     }
 
     [Fact]
+    public void Transport_contract_carries_both_dtls_fingerprints_for_channel_binding()
+    {
+        var change = new P2pConnectionChangedEventArgs(
+            "connection-1",
+            "remote-peer",
+            P2pConnectionState.Connected,
+            "host",
+            "srflx",
+            null,
+            "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+            "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb");
+
+        Assert.StartsWith("aaaa", change.LocalDtlsFingerprint, StringComparison.Ordinal);
+        Assert.StartsWith("bbbb", change.RemoteDtlsFingerprint, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Webview_engine_has_an_explicit_shutdown_handshake_before_controller_close()
     {
         var root = FindWorkspaceRoot();

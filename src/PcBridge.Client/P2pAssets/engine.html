@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self' 'sha256-n3Anp9GsqOr9q26iEItyXjmPXOIF2BEuQUgKUGL9swE='; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none'">
+        content="default-src 'none'; script-src 'self' 'sha256-h+Fl0QkNoMVrWaJcIXOo/7H0TNQMtjeA444EMHan0PE='; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none'">
   <title>PCBridge P2P Engine</title>
 </head>
 <body>
@@ -77,6 +77,8 @@
       state,
       localCandidateType: candidateInfo?.localCandidateType || null,
       remoteCandidateType: candidateInfo?.remoteCandidateType || null,
+      localDtlsFingerprint: candidateInfo?.localDtlsFingerprint || null,
+      remoteDtlsFingerprint: candidateInfo?.remoteDtlsFingerprint || null,
       errorMessage
     });
   }
@@ -140,10 +142,31 @@
     }
   }
 
+  function extractSha256Fingerprint(description, side) {
+    const matches = String(description?.sdp || "")
+      .split(/\r?\n/)
+      .map(line => line.match(/^a=fingerprint:sha-256\s+([0-9a-f:]+)$/i))
+      .filter(Boolean)
+      .map(match => match[1].replaceAll(":", "").toLowerCase());
+    const unique = Array.from(new Set(matches));
+    if (unique.length !== 1 || !/^[0-9a-f]{64}$/.test(unique[0])) {
+      throw new Error(`${side} WebRTC 인증서 지문을 확인할 수 없습니다.`);
+    }
+    return unique[0];
+  }
+
+  function dtlsChannelBinding(peerConnection) {
+    return {
+      localDtlsFingerprint: extractSha256Fingerprint(peerConnection.localDescription, "로컬"),
+      remoteDtlsFingerprint: extractSha256Fingerprint(peerConnection.remoteDescription, "원격")
+    };
+  }
+
   async function validateOpenConnection(connectionId, entry) {
     try {
       const candidateInfo = await selectedCandidateTypes(entry.connection.peerConnection);
       validateCandidateTypes(candidateInfo);
+      Object.assign(candidateInfo, dtlsChannelBinding(entry.connection.peerConnection));
       entry.directValidated = true;
       reportConnection(connectionId, entry.connection, "connected", candidateInfo);
       const pending = entry.pendingControlMessages.splice(0);

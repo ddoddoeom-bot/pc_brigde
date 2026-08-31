@@ -7,7 +7,8 @@ public static class P2pMessageKinds
 {
     public const string PairingHello = "pairing-hello";
     public const string PairingApproval = "pairing-approval";
-    public const string AuthenticatedHello = "authenticated-hello";
+    public const string AuthenticatedChallenge = "authenticated-challenge";
+    public const string AuthenticatedProof = "authenticated-proof";
 }
 
 public sealed record P2pSessionCoordinatorOptions(
@@ -25,6 +26,16 @@ public sealed record P2pSessionCoordinatorOptions(
             TimeSpan.FromSeconds(30)
         ];
     public TimeSpan SustainedPresenceRetryDelay { get; init; } = TimeSpan.FromSeconds(30);
+    public IReadOnlyList<TimeSpan> AuthenticationRetryDelays { get; init; } =
+        [
+            TimeSpan.Zero,
+            TimeSpan.FromMilliseconds(500),
+            TimeSpan.FromSeconds(1),
+            TimeSpan.FromSeconds(2),
+            TimeSpan.FromSeconds(3)
+        ];
+    public int MaximumPairingCodeAttempts { get; init; } = 5;
+    public TimeSpan PairingCodeAttemptWindow { get; init; } = TimeSpan.FromMinutes(10);
 
     public static P2pSessionCoordinatorOptions Default { get; } = new(
         P2pTransportOptions.Default,

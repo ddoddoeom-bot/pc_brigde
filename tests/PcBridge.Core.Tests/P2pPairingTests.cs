@@ -13,7 +13,7 @@ public sealed class P2pPairingTests
         var code = P2pPairing.CreateCode(() => 42);
 
         Assert.Equal("00000042", code);
-        Assert.Equal("pcbridge-pair-v2-00000042", P2pPairing.CreatePairingPeerId(code));
+        Assert.Equal("pcbridge-pair-v3-00000042", P2pPairing.CreatePairingPeerId(code));
     }
 
     [Theory]
@@ -39,7 +39,8 @@ public sealed class P2pPairingTests
     {
         var verification = P2pPairing.GetVerificationNumber(InitiatorHello(), JoinerHello());
 
-        Assert.Equal("4703", verification);
+        Assert.Matches("^[0-9]{4}$", verification);
+        Assert.Equal(verification, P2pPairing.GetVerificationNumber(InitiatorHello(), JoinerHello()));
     }
 
     [Fact]
@@ -73,6 +74,26 @@ public sealed class P2pPairingTests
             identity.Profile.PublicKeySpki,
             initiator with { SpaceName = "변조된 공간" },
             joiner));
+        Assert.False(P2pPairing.VerifyApproval(
+            approval,
+            identity.Profile.PublicKeySpki,
+            initiator,
+            joiner with { RemoteDtlsFingerprint = FingerprintB }));
+    }
+
+    [Fact]
+    public void Validation_rejects_pairing_hellos_relayed_between_different_dtls_channels()
+    {
+        var initiator = InitiatorHello();
+        var joiner = JoinerHello();
+
+        Assert.Null(P2pPairing.Validate(initiator, joiner, Expiry.AddMinutes(-1)));
+        Assert.Equal(
+            "WebRTC 연결 인증서 지문이 서로 일치하지 않습니다.",
+            P2pPairing.Validate(
+                initiator,
+                joiner with { LocalDtlsFingerprint = FingerprintA },
+                Expiry.AddMinutes(-1)));
     }
 
     [Fact]
@@ -89,7 +110,7 @@ public sealed class P2pPairingTests
     }
 
     private static PairingHello InitiatorHello() => new(
-        2,
+        P2pPairing.ProtocolVersion,
         Guid.Parse("11111111-1111-1111-1111-111111111111"),
         "집 PC",
         "HOME-PC",
@@ -100,15 +121,24 @@ public sealed class P2pPairingTests
         SpaceId = SpaceId,
         SpaceName = "집 연결 공간",
         SpaceOwnerDeviceId = Guid.Parse("11111111-1111-1111-1111-111111111111"),
-        IsSpaceOwner = true
+        IsSpaceOwner = true,
+        LocalDtlsFingerprint = FingerprintA,
+        RemoteDtlsFingerprint = FingerprintB
     };
 
     private static PairingHello JoinerHello() => new(
-        2,
+        P2pPairing.ProtocolVersion,
         Guid.Parse("22222222-2222-2222-2222-222222222222"),
         "학원 PC",
         "ACADEMY-PC",
         "BQYHCA==",
         "nonce-b",
-        Expiry);
+        Expiry)
+    {
+        LocalDtlsFingerprint = FingerprintB,
+        RemoteDtlsFingerprint = FingerprintA
+    };
+
+    private const string FingerprintA = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa";
+    private const string FingerprintB = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
 }

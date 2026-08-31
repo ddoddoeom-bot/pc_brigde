@@ -105,7 +105,9 @@ FAT32는 4GB가 넘는 단일 파일을 저장하지 못합니다. 큰 파일에
 
 한 번 연결 승인을 마친 PC는 암호화된 로컬 보관소에 신뢰 관계를 저장합니다. 양쪽 앱을 다시 실행하고 각자의 8자리 PIN으로 잠금을 풀면 별도의 연결 코드 없이 적은 메모리로 시간차 재탐색을 계속하며, 다시 온라인이 된 뒤 양방향 수동 승인 전송을 사용할 수 있습니다. 이미 온라인인 PC에서 `새로고침`을 눌러도 중복 연결을 만들지 않습니다.
 
-백신이나 SmartScreen은 코드 서명이 없는 개인용 실행 파일을 경고할 수 있습니다. 공식 배포에는 신뢰된 RSA 코드 서명 인증서와 타임스탬프를 적용해야 하며, 서명하지 않은 로컬 개발 빌드는 출처와 SHA-256을 직접 확인하세요.
+v0.8부터 온라인 판정과 최초 페어링은 실제 WebRTC DTLS 인증서 지문, 양쪽 PC가 연결마다 새로 만든 난수, 저장된 ECDSA 장치 공개키를 하나의 서명 원문으로 결합합니다. 신호 서버가 연결 정보를 바꾸거나 과거 인증 메시지를 다시 보내도 다른 DTLS 채널에서는 인증되지 않습니다. 보안 프로토콜 v3로 변경되었으므로 v0.7과 v0.8을 섞어 사용하지 말고 양쪽 PC를 모두 v0.8 이상으로 교체해야 합니다. 기존 PIN·장치 키·신뢰 PC·연결 공간·기록은 그대로 유지됩니다.
+
+백신이나 SmartScreen은 코드 서명이 없는 개인용 실행 파일을 경고할 수 있습니다. 공식 배포에는 신뢰된 RSA 코드 서명 인증서와 타임스탬프를 적용해야 하며, 서명하지 않은 로컬 개발 빌드는 출처와 SHA-256을 직접 확인하세요. `-RequireTrustedSignature`를 사용하면 인증서가 없을 때 버전 증가나 게시가 시작되기 전에 실패합니다.
 
 ## 개발자용 빌드
 
@@ -119,7 +121,7 @@ dotnet test .\PcBridge.slnx -c Release
 
 완성물은 `artifacts/PCBridge-Portable`, `artifacts/PCBridge-Portable.zip`, `artifacts/PCBridge-Installed`, `artifacts/PCBridge-Setup.msi`로 생성됩니다. 포터블 게시 스크립트는 기존 폴더의 `.pcbridge`와 `다운로드`를 보존합니다. ZIP과 MSI에는 인증정보·기존 다운로드·중계 또는 서버 실행 파일을 넣지 않습니다.
 
-현재 제품 버전의 단일 원본은 `Directory.Build.props`이며 설정 화면에는 `버전 0.7`로 표시됩니다. 이전 1.x 설치본에서 바로 갱신할 수 있도록 MSI 내부 호환 버전은 같은 원본에서 `1.7.0`으로 자동 파생됩니다. 이는 설치 순서 판정용이며 앱과 EXE의 제품 버전은 `0.7.0`입니다. 위의 개별 게시 스크립트는 현재 버전을 유지합니다. 다음 공식 릴리스를 만들 때는 아래 명령 하나를 사용하며, 앱 버전을 한 번만 0.1 올린 뒤 포터블 ZIP과 MSI를 함께 생성합니다.
+현재 제품 버전의 단일 원본은 `Directory.Build.props`이며 설정 화면에는 `버전 0.8`로 표시됩니다. 이전 1.x 설치본에서 바로 갱신할 수 있도록 MSI 내부 호환 버전은 같은 원본에서 `1.8.0`으로 자동 파생됩니다. 이는 설치 순서 판정용이며 앱과 EXE의 제품 버전은 `0.8.0`입니다. 위의 개별 게시 스크립트는 현재 버전을 유지합니다. 다음 공식 릴리스를 만들 때는 아래 명령 하나를 사용하며, 앱 버전을 한 번만 0.1 올린 뒤 포터블 ZIP과 MSI를 함께 생성합니다.
 
 ```powershell
 .\scripts\publish-release.ps1
@@ -129,9 +131,11 @@ dotnet test .\PcBridge.slnx -c Release
 
 ```powershell
 $env:PCBRIDGE_SIGNING_PASSWORD = '<PFX 비밀번호>'
-.\scripts\publish-release.ps1 -CertificatePath 'C:\secure\pcbridge-code-signing.pfx'
+.\scripts\publish-release.ps1 -RequireTrustedSignature -CertificatePath 'C:\secure\pcbridge-code-signing.pfx'
 Remove-Item Env:\PCBRIDGE_SIGNING_PASSWORD
 ```
+
+신뢰 인증서가 아직 없는 내부 기능 QA 빌드는 `publish-release.ps1`에서 `-RequireTrustedSignature`를 빼고 만들 수 있지만, 이 산출물은 `NotSigned`이며 SmartScreen 경고를 해결한 공식 외부 배포본이 아닙니다. 자체서명 인증서는 서명 파이프라인 자동 테스트에서만 사용합니다.
 
 ### 남은 실제 장치 검증
 
