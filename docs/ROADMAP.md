@@ -21,6 +21,23 @@
 - 다음 작업 체크리스트: `docs/NEXT_BUILD_TODO.md`
 - 현재 깨끗한 후보: `artifacts/.staging-command-refresh-final-20260825/PCBridge-Portable.zip`
 - 현재 표준 배포본: `artifacts/PCBridge-Portable.zip`
+- 상업 출시 인계: `docs/COMMERCIAL_RELEASE_HANDOFF.md`
+- 상업 출시 체크리스트: `docs/COMMERCIAL_RELEASE_CHECKLIST.md`
+- 상업 보안 기준: `docs/COMMERCIAL_SECURITY_BASELINE.md`
+- Microsoft Store → Mac App Store 프로그램: `docs/superpowers/plans/2026-08-31-pc-bridge-commercial-release-program.md`
+
+## 상업 출시 방향 — 다음 저장소·세션에서 진행
+
+- [ ] 사용자가 새 상업용 저장소를 만든 뒤 현재 Git 이력과 기준 커밋 `d8be073`을 가져온다.
+- [ ] 현재 저장소는 Windows 기능 기준선으로 보존하고 두 저장소에서 같은 기능을 동시에 수정하지 않는다.
+- [ ] Windows 판매 준비와 신뢰 코드서명·물리 PC P0 QA를 먼저 완료한다.
+- [ ] Microsoft Store용 MSIX를 첫 상업 판매 채널로 출시한다.
+- [ ] Windows 출시 안정화 뒤 Mac↔Windows 공용 프로토콜 클라이언트를 개발한다.
+- [ ] 공증 DMG 공개 베타 후 Mac App Store Sandbox 빌드를 검토한다.
+- [ ] 자체 홈페이지·통합 결제·라이선스는 Store 운영과 Mac 베타 이후 별도 프로젝트로 보류한다.
+- [ ] Steam과 휴대폰 앱은 현재 상업 출시 범위에 포함하지 않는다.
+
+이 절은 방향 기록만 수행한다. 새 저장소 생성, Store 계정 등록, 결제와 Mac 구현은 다음 세션에서 사용자의 명시적 시작 지시 후 진행한다.
 
 ## 단계별 로드맵
 
