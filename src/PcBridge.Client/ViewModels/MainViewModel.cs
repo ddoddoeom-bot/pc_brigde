@@ -1267,7 +1267,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     private void OpenDownloadFolder()
     {
         Directory.CreateDirectory(_paths.DownloadDirectory);
-        Process.Start(new ProcessStartInfo("explorer.exe", _paths.DownloadDirectory) { UseShellExecute = true });
+        Process.Start(new ProcessStartInfo(_paths.DownloadDirectory) { UseShellExecute = true });
     }
 
     private void RaiseCommandStates()

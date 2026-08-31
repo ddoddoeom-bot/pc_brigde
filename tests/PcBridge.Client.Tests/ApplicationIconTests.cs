@@ -75,6 +75,17 @@ public sealed class ApplicationIconTests
     }
 
     [Fact]
+    public void Application_manifest_declares_per_monitor_v2_dpi_awareness()
+    {
+        var root = FindWorkspaceRoot();
+        var project = XDocument.Load(Path.Combine(root, "src", "PcBridge.Client", "PcBridge.Client.csproj"));
+
+        Assert.Contains(project.Descendants(), element =>
+            element.Name.LocalName == "ApplicationHighDpiMode" &&
+            element.Value == "PerMonitorV2");
+    }
+
+    [Fact]
     public void Settings_version_text_is_derived_from_assembly_metadata()
     {
         var assembly = typeof(BridgeIconLoader).Assembly;

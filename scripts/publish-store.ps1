@@ -46,7 +46,7 @@ foreach ($path in @($stage, $publish)) {
 }
 
 if ([string]::IsNullOrWhiteSpace($PublishedClientDirectory)) {
-    dotnet publish (Join-Path $workspacePath "src\PcBridge.Client\PcBridge.Client.csproj") -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=None -p:DebugSymbols=false -p:PcBridgeDistribution=Installed -o $publish
+    dotnet publish (Join-Path $workspacePath "src\PcBridge.Client\PcBridge.Client.csproj") -c Release -r win-x64 --self-contained true -p:PublishSingleFile=false -p:DebugType=None -p:DebugSymbols=false -p:PcBridgeDistribution=Installed -o $publish
     if ($LASTEXITCODE -ne 0) { throw "Store 클라이언트 게시에 실패했습니다." }
     $PublishedClientDirectory = $publish
 }
