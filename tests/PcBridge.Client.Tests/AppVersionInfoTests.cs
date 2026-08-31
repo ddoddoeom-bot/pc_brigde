@@ -1,4 +1,5 @@
 using PcBridge.Client.Distribution;
+using PcBridge.Client.Localization;
 using System.Reflection;
 using System.Reflection.Emit;
 
@@ -20,6 +21,16 @@ public sealed class AppVersionInfoTests
         var assembly = CreateAssemblyWithInformationalVersion("not-a-version");
 
         Assert.Equal("버전 정보 없음", AppVersionInfo.GetDisplayText(assembly));
+    }
+
+    [Fact]
+    public void Display_text_uses_the_selected_application_language()
+    {
+        var assembly = CreateAssemblyWithInformationalVersion("1.0.0");
+
+        Assert.Equal(
+            "Version 1.0.0",
+            AppVersionInfo.GetDisplayText(assembly, new LocalizationService("en-US")));
     }
 
     private static Assembly CreateAssemblyWithInformationalVersion(string version)

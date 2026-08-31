@@ -177,7 +177,9 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     public PayloadPreparationViewModel Preparation { get; } = new();
     public IReadOnlyList<ThemeOptionViewModel> ThemeOptions { get; } =
         ThemePalette.All.Select(palette => new ThemeOptionViewModel(palette)).ToArray();
-    public string VersionDisplayText => AppVersionInfo.DisplayText;
+    public string VersionDisplayText => AppVersionInfo.GetDisplayText(
+        typeof(AppVersionInfo).Assembly,
+        _localization);
     public string CultureName => _localization.CultureName;
     public bool IsKorean => string.Equals(
         CultureName,
