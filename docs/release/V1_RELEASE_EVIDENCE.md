@@ -26,6 +26,7 @@
 | UI 렌더 회귀 | PASS | `artifacts/v1-evidence/ui/` | 양 언어 × 등록·잠금·5개 탭 + 설정 하단 = 16장 |
 | 전송 경계값 | PASS | Core/Client/실제 PeerJS E2E | 0바이트 왕복, 빈 폴더·재분석 지점·100,000개 초과 목록 처리 |
 | 충돌 진단 개인정보 | PASS | CrashDiagnosticWriter/DiagnosticExportService tests | 메시지·PIN·키·전체 경로·내용 제외, 5개·64KiB 제한 |
+| 인증·제어 메시지 보안 | PASS | DtlsChannelBinding/P2pSessionCoordinator/P2pTransferCoordinator tests | 채널 바꿔치기·proof 재전송·코드 제한·다른 신뢰 장치의 전송 제어 거절 |
 | Portable ZIP | PASS | `artifacts/PCBridge-Portable.zip` | 사용자 데이터·서버 파일 미포함 |
 | MSI | PASS | `artifacts/PCBridge-Setup.msi` | 사용자별 설치형 |
 | 개발 MSIX | PASS | `artifacts/PCBridge.msix` | 개발 identity, Store 제출용 identity와 구분 |
