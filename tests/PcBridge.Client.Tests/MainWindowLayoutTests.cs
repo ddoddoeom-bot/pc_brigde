@@ -43,6 +43,19 @@ public sealed class MainWindowLayoutTests
     }
 
     [Fact]
+    public void Settings_exposes_a_keyboard_reachable_privacy_safe_diagnostic_export()
+    {
+        var document = XDocument.Parse(File.ReadAllText(FindSourceFile()));
+        var export = document.Descendants().Single(element =>
+            element.Name.LocalName == "Button" &&
+            element.Attribute("AutomationProperties.AutomationId")?.Value == "ExportDiagnostics");
+
+        Assert.Equal("ExportDiagnostics_Click", export.Attribute("Click")?.Value);
+        Assert.True(double.Parse(export.Attribute("MinHeight")?.Value ?? "0") >= 40);
+        Assert.Contains("ExportDiagnostics", export.Attribute("Content")?.Value, StringComparison.Ordinal);
+    }
+
+    [Fact]
     public void Main_window_uses_the_approved_fixed_size_and_shows_bundle_and_feedback_context()
     {
         var source = File.ReadAllText(FindSourceFile());

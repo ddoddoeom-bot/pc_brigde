@@ -1,8 +1,8 @@
-using System.IO;
 using System.Windows;
 using System.Windows.Threading;
 using PcBridge.Client.Services;
 using PcBridge.Client.Distribution;
+using PcBridge.Client.Localization;
 using PcBridge.Core.Portable;
 
 namespace PcBridge.Client;
@@ -60,12 +60,13 @@ public partial class App : System.Windows.Application
         var logSaved = WriteCrashLog(eventArgs.Exception);
         try
         {
+            var localization = LocalizationService.Current;
             var message = logSaved
-                ? "PC Bridge에서 복구할 수 없는 오류가 발생했습니다. .pcbridge/logs 폴더에 진단 기록을 남겼습니다."
-                : "PC Bridge에서 복구할 수 없는 오류가 발생했습니다. 진단 기록은 저장하지 못했습니다.";
+                ? localization["FatalErrorLogSaved"]
+                : localization["FatalErrorNoLog"];
             System.Windows.MessageBox.Show(
                 message,
-                "PC Bridge 오류",
+                localization["FatalErrorTitle"],
                 MessageBoxButton.OK,
                 MessageBoxImage.Error);
         }
@@ -79,7 +80,7 @@ public partial class App : System.Windows.Application
     {
         if (!_fatalErrorGate.TryEnter()) return;
 
-        WriteCrashLog(eventArgs.ExceptionObject as Exception ?? new Exception("알 수 없는 종료 오류"));
+        WriteCrashLog(eventArgs.ExceptionObject as Exception ?? new Exception("Unhandled non-Exception object"));
     }
 
     private static bool WriteCrashLog(Exception exception)
@@ -88,10 +89,7 @@ public partial class App : System.Windows.Application
         {
             var hostKey = new WindowsHostKeyProvider().GetCurrentHostKey();
             var logDirectory = RuntimePathProvider.Create(hostKey).LogsDirectory;
-            Directory.CreateDirectory(logDirectory);
-            var logPath = Path.Combine(logDirectory, $"crash-{DateTime.Now:yyyyMMdd}.log");
-            File.AppendAllText(logPath, $"[{DateTimeOffset.Now:O}] {exception}\n\n");
-            return true;
+            return CrashDiagnosticWriter.TryWrite(logDirectory, exception);
         }
         catch
         {

@@ -1,3 +1,4 @@
+using PcBridge.Core.Contracts;
 using PcBridge.Core.Transfer;
 
 namespace PcBridge.Core.P2p;
@@ -40,10 +41,14 @@ public static class P2pProtocolLimits
             ValidateText(offer.SpaceName, MaximumSpaceNameCharacters, "연결 공간 이름");
         }
 
-        var manifest = offer.Manifest
-            ?? throw new InvalidDataException("전송 파일 정보가 없습니다.");
+        ValidateManifest(offer.Manifest);
+    }
+
+    public static void ValidateManifest(TransferManifestDto? manifest)
+    {
+        if (manifest is null) throw new InvalidDataException("전송 파일 정보가 없습니다.");
         TransferFilePolicy.ValidateReceivedFileName(manifest.PayloadName);
-        if (manifest.TotalBytes <= 0)
+        if (manifest.TotalBytes < 0)
         {
             throw new InvalidDataException("전송 파일 크기가 올바르지 않습니다.");
         }

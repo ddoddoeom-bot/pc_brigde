@@ -46,6 +46,26 @@ public sealed class P2pTransferCoordinatorTests : IDisposable
     }
 
     [Fact]
+    public async Task Sender_rejects_an_oversized_manifest_before_sending_the_offer()
+    {
+        var context = CreateContext();
+        var data = CreateData(1);
+        var source = Path.Combine(_root, "too-many-files.zip");
+        await File.WriteAllBytesAsync(source, data);
+        var manifest = new TransferManifestDto(
+            Path.GetFileName(source),
+            data.LongLength,
+            Convert.ToHexString(SHA256.HashData(data)),
+            Enumerable.Repeat(new TransferFileDto("item.txt", 1), P2pProtocolLimits.MaximumManifestFiles + 1).ToArray());
+
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            context.Coordinator.OfferAsync(context.Peer, new PreparedPayload(source, manifest, false)));
+
+        Assert.Empty(context.Session.SentControls);
+        Assert.Empty(await context.History.LoadAsync());
+    }
+
+    [Fact]
     public async Task A_different_trusted_peer_cannot_accept_or_resume_an_outgoing_transfer()
     {
         var context = CreateContext();

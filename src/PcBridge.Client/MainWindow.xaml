@@ -1057,9 +1057,16 @@
                                              </TextBlock>
                                              <TextBlock Text="{Binding VersionDisplayText}" Style="{StaticResource Caption}" Margin="0,6,0,0"
                                                         AutomationProperties.Name="{loc:Loc ProgramVersion}" />
+                                             <TextBlock Text="{loc:Loc DiagnosticExportPrivacy}" Style="{StaticResource Caption}"
+                                                        TextWrapping="Wrap" Margin="0,8,0,0" MaxWidth="470" />
                                          </StackPanel>
-                                        <Button Grid.Column="1" Content="{loc:Loc CopyEmail}" Click="CopyDeveloperEmail_Click"
-                                                VerticalAlignment="Center" MinWidth="104" />
+                                        <StackPanel Grid.Column="1" VerticalAlignment="Center">
+                                            <Button Content="{loc:Loc CopyEmail}" Click="CopyDeveloperEmail_Click"
+                                                    MinWidth="144" MinHeight="40" />
+                                            <Button Content="{loc:Loc ExportDiagnostics}" Click="ExportDiagnostics_Click"
+                                                    AutomationProperties.AutomationId="ExportDiagnostics"
+                                                    MinWidth="144" MinHeight="40" Margin="0,8,0,0" />
+                                        </StackPanel>
                                     </Grid>
                                 </Border>
                             </StackPanel>

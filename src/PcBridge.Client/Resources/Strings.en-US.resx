@@ -68,6 +68,12 @@
   <data name="DeveloperFeedback" xml:space="preserve"><value>Developer feedback</value></data>
   <data name="DeveloperFeedbackDescription" xml:space="preserve"><value>Send bug reports or improvement ideas to the email below.</value></data>
   <data name="CopyEmail" xml:space="preserve"><value>Copy email</value></data>
+  <data name="ExportDiagnostics" xml:space="preserve"><value>Export diagnostics</value></data>
+  <data name="ExportDiagnosticsTitle" xml:space="preserve"><value>Save diagnostic ZIP</value></data>
+  <data name="DiagnosticZipFilter" xml:space="preserve"><value>ZIP archives (*.zip)|*.zip</value></data>
+  <data name="ExportDiagnosticsSuccessFormat" xml:space="preserve"><value>Saved a diagnostic ZIP containing {0:N0} privacy-safe crash log(s).</value></data>
+  <data name="ExportDiagnosticsFailed" xml:space="preserve"><value>Could not save the diagnostic ZIP. Choose another writable folder and try again.</value></data>
+  <data name="DiagnosticExportPrivacy" xml:space="preserve"><value>The export contains app and system versions plus message-free crash diagnostics only. Review it before sending.</value></data>
   <data name="RegisterThisPc" xml:space="preserve"><value>Register this PC</value></data>
   <data name="RegisterThisPcDescription" xml:space="preserve"><value>Register this PC as a unique P2P device. The same executable registers as a separate device on another PC.</value></data>
   <data name="ThisPcName" xml:space="preserve"><value>This PC name</value></data>
@@ -247,4 +253,7 @@
   <data name="HostPathMismatch" xml:space="preserve"><value>The current PC path does not match its host identity.</value></data>
   <data name="RecipientRelationMissing" xml:space="preserve"><value>The selected PC has no active connection-space relationship.</value></data>
   <data name="UnlockedProfileMissing" xml:space="preserve"><value>No unlocked device profile is available.</value></data>
+  <data name="FatalErrorTitle" xml:space="preserve"><value>PC Bridge error</value></data>
+  <data name="FatalErrorLogSaved" xml:space="preserve"><value>PC Bridge encountered an unrecoverable error. A diagnostic without messages or private data was saved in the logs folder.</value></data>
+  <data name="FatalErrorNoLog" xml:space="preserve"><value>PC Bridge encountered an unrecoverable error. The diagnostic could not be saved.</value></data>
 </root>

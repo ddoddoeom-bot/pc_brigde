@@ -89,4 +89,8 @@ $storeParameters.StoreRevision = $StoreRevision
     -VersionProps $VersionProps `
     -OutputPath (Join-Path $OutputRoot "PCBridge.sbom.cdx.json")
 
-Write-Host "공식 배포 완료 · 버전 $releaseVersion"
+if ($RequireTrustedSignature) {
+    Write-Host "OFFICIAL RELEASE BUILD COMPLETE - version $releaseVersion"
+} else {
+    Write-Host "LOCAL RELEASE CANDIDATE BUILD COMPLETE - version $releaseVersion - unsigned"
+}

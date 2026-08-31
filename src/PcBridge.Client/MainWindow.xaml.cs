@@ -11,6 +11,7 @@ using PcBridge.Client.Localization;
 using PcBridge.Client.Services;
 using FileOpenDialog = Microsoft.Win32.OpenFileDialog;
 using FolderOpenDialog = Microsoft.Win32.OpenFolderDialog;
+using FileSaveDialog = Microsoft.Win32.SaveFileDialog;
 using WpfMessageBox = System.Windows.MessageBox;
 
 namespace PcBridge.Client;
@@ -216,6 +217,45 @@ public partial class MainWindow : Window
         {
             WpfMessageBox.Show(this, _localization.Format("EmailCopyFailedFormat", DeveloperEmail),
                 _localization["DeveloperFeedback"], MessageBoxButton.OK, MessageBoxImage.Warning);
+        }
+    }
+
+    private async void ExportDiagnostics_Click(object sender, RoutedEventArgs e)
+    {
+        var dialog = new FileSaveDialog
+        {
+            Title = _localization["ExportDiagnosticsTitle"],
+            Filter = _localization["DiagnosticZipFilter"],
+            DefaultExt = ".zip",
+            AddExtension = true,
+            OverwritePrompt = true,
+            FileName = $"PCBridge-diagnostics-{DateTime.Now:yyyyMMdd}.zip"
+        };
+        if (dialog.ShowDialog(this) != true) return;
+
+        try
+        {
+            var version = AppVersionInfo.GetVersionNumber(typeof(MainWindow).Assembly) ?? "unknown";
+            var count = await DiagnosticExportService.ExportAsync(
+                _viewModel.LogsPath,
+                dialog.FileName,
+                version,
+                _viewModel.CultureName);
+            WpfMessageBox.Show(
+                this,
+                _localization.Format("ExportDiagnosticsSuccessFormat", count),
+                _localization["DeveloperFeedback"],
+                MessageBoxButton.OK,
+                MessageBoxImage.Information);
+        }
+        catch (Exception)
+        {
+            WpfMessageBox.Show(
+                this,
+                _localization["ExportDiagnosticsFailed"],
+                _localization["DeveloperFeedback"],
+                MessageBoxButton.OK,
+                MessageBoxImage.Warning);
         }
     }
 

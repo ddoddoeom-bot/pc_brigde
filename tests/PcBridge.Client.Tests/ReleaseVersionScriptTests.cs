@@ -224,6 +224,32 @@ public sealed class ReleaseVersionScriptTests : IDisposable
         Assert.False(File.Exists(Path.Combine(_root, "installer-version.txt")));
     }
 
+    [Fact]
+    public async Task Unsigned_combined_build_is_labeled_as_a_local_candidate_not_an_official_release()
+    {
+        Directory.CreateDirectory(_root);
+        var versionProps = Path.Combine(_root, "Directory.Build.props");
+        await File.WriteAllTextAsync(versionProps, Props("1.0.0"));
+        var probe = Path.Combine(_root, "distribution-probe.ps1");
+        var sbomProbe = Path.Combine(_root, "sbom-probe.ps1");
+        await File.WriteAllTextAsync(probe, "param([string]$OutputRoot)");
+        await File.WriteAllTextAsync(sbomProbe, "param([string]$WorkspaceRoot,[string]$VersionProps,[string]$OutputPath)");
+        var script = Path.Combine(FindWorkspaceRoot(), "scripts", "publish-release.ps1");
+
+        var result = await RunPowerShellResultAsync(
+            script,
+            "-VersionProps", versionProps,
+            "-PortableScript", probe,
+            "-InstallerScript", probe,
+            "-StoreScript", probe,
+            "-SbomScript", sbomProbe,
+            "-OutputRoot", _root);
+
+        Assert.Equal(0, result.ExitCode);
+        Assert.Contains("LOCAL RELEASE CANDIDATE", result.Output, StringComparison.Ordinal);
+        Assert.DoesNotContain("OFFICIAL RELEASE", result.Output, StringComparison.Ordinal);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(_root)) Directory.Delete(_root, recursive: true);

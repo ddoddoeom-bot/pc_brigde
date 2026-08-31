@@ -24,6 +24,6 @@
 검증 산출물은 `artifacts/v1-evidence/ui/`에 있다.
 
 - 한국어·영어: `setup`, `locked`, `send`, `incoming`, `transfers`, `history`, `settings`
-- 총 14개 PNG, 각 1366×900
+- 총 16개 PNG, 각 1366×900 (`settings-bottom` 양 언어 포함)
 - 제품 창 실제 크기 1045×849를 흰 캔버스 중앙에 배치
 - 선택 탭 테두리, 좌우 보내기 그리드, 설정 스크롤과 영문 장문 레이아웃을 육안 확인

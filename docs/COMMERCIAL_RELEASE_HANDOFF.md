@@ -15,7 +15,7 @@
 - 앱 표시 버전: `1.0.0`
 - 현재 플랫폼: Windows 10/11 x64
 - 배포 형태: 포터블 ZIP, 사용자별 MSI, Microsoft Store용 MSIX
-- 현재 상태: 로컬 1.0 구현, 자동 테스트 294개, Release 빌드, 양 언어 실제 UI 렌더, CycloneDX SBOM과 산출물 검증을 통과했다. 직전 MSIX의 WACK는 전체 PASS였지만 최종 패키지는 관리자 권한으로 재실행해야 한다. 신뢰 코드서명, 두 물리 PC의 최종 장시간 전송, Partner Center identity와 Store 인증도 남아 있다.
+- 현재 상태: 로컬 1.0 구현, 자동 테스트 306개, Release 빌드, 양 언어 실제 UI 렌더, CycloneDX SBOM과 산출물 검증을 통과했다. 개인정보 제외 충돌 로그·진단 ZIP, 데이터 삭제 절차, 심사 재현 메모와 전송 경계값 검증도 완료했다. 직전 MSIX의 WACK는 전체 PASS였지만 최종 패키지는 관리자 권한으로 재실행해야 한다. 신뢰 코드서명, 두 물리 PC의 최종 장시간 전송, Partner Center identity와 Store 인증도 남아 있다.
 
 현재 기준선은 `1.0.0 local release candidate`이며 즉시 유료 판매 가능한 서명·인증 완료본으로 간주하지 않는다.
 

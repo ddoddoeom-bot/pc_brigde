@@ -334,6 +334,7 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     }
     public string SignalServiceUrl => _profile?.P2pSettings?.SignalServerUrl ?? PortableProfileMigrator.DefaultSignalServerUrl;
     public string DownloadPath => _paths.DownloadDirectory;
+    public string LogsPath => _paths.LogsDirectory;
     public string SelectedThemeName => ThemeOptions.FirstOrDefault(option => option.IsSelected)?.DisplayName
         ?? ThemePalette.Default.DisplayName;
     public int SelectedDestinationCount => Devices.Count(device => device.IsSelected && device.CanSelect);

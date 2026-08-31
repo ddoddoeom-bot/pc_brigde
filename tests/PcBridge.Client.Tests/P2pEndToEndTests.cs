@@ -340,6 +340,14 @@ public sealed class P2pEndToEndTests
                 rightPaths,
                 "학원에서-집으로.bin",
                 768 * 1024);
+            await TransferAndVerifyAsync(
+                leftTransfers,
+                rightTransfers,
+                leftReloaded,
+                rightReloaded,
+                leftPaths,
+                "빈파일.txt",
+                0);
         }
         finally
         {

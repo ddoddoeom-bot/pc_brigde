@@ -95,6 +95,7 @@ public sealed class P2pTransferCoordinator : IAsyncDisposable
             SpaceName = relation.SpaceName,
             SpaceOwnerDeviceId = relation.OwnerDeviceId
         };
+        P2pProtocolLimits.ValidateOffer(offer);
         var outgoing = new OutgoingTransfer(
             connection.ConnectionId,
             peer,

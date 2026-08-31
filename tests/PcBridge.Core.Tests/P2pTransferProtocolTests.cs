@@ -57,6 +57,21 @@ public sealed class P2pTransferProtocolTests
     }
 
     [Fact]
+    public void Zero_byte_file_offer_is_valid()
+    {
+        var offer = Offer(0) with
+        {
+            Manifest = new TransferManifestDto(
+                "empty.txt",
+                0,
+                Convert.ToHexString(System.Security.Cryptography.SHA256.HashData([])),
+                [new TransferFileDto("empty.txt", 0)])
+        };
+
+        P2pProtocolLimits.ValidateOffer(offer);
+    }
+
+    [Fact]
     public void Chunk_before_receiver_acceptance_is_rejected()
     {
         var session = DirectTransferSession.CreateIncoming(Offer(131_072));
@@ -77,6 +92,18 @@ public sealed class P2pTransferProtocolTests
         session.RecordDiskWrite(65_536);
 
         Assert.Equal(65_536, session.CreateResume().Offset);
+    }
+
+    [Fact]
+    public void Zero_byte_transfer_follows_the_same_accept_then_resume_state_machine()
+    {
+        var session = DirectTransferSession.CreateIncoming(Offer(0));
+
+        session.Accept();
+        Assert.Equal(DirectTransferState.Accepted, session.State);
+
+        session.ResumeFrom(0);
+        Assert.Equal(DirectTransferState.Verifying, session.State);
     }
 
     [Fact]

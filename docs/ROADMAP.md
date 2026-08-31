@@ -53,11 +53,13 @@
 - [x] Portable·MSI·MSIX가 같은 제품 버전으로 재현 가능하게 빌드
 - [x] MSIX full-trust 패키지와 Store 제출용 식별자 검증
 - [x] 개인정보처리방침·이용약관·OSS·지원·Store 목록 원고 작성
+- [x] 개인정보 제외 충돌 로그·진단 ZIP, 데이터 삭제 절차와 Store 심사 재현 메모 작성
+- [x] 0바이트 파일, 빈 폴더, 재분석 지점과 100,000개 초과 파일 목록 경계 처리
 - [x] 실제 UI 스크린샷과 Store asset 규격 검증
 - [ ] 최종 MSIX WACK 재검사; 직전 후보 전체 PASS, 최종 실행은 관리자 권한 상승 취소로 차단
 - [x] 전체 자동 테스트, UI 렌더, 보안·비밀정보·SBOM·해시 검증
 
-로컬 검증은 294개 자동 테스트, 경고 0 Release 빌드, 한국어·영어 14개 실제 WPF 캡처와 산출물 구조·버전·SBOM·SHA-256 검증을 포함한다. 직전 개발 MSIX의 WACK 전체 판정은 PASS였고 선택 blocked-executable 검사만 `ShellExecute` 때문에 FAIL이었다. 최종 MSIX보다 보고서가 오래됐으므로 관리자 권한으로 재검사하기 전에는 최종 WACK PASS로 판정하지 않는다.
+로컬 검증은 306개 자동 테스트, 경고 0 Release 빌드, 한국어·영어 16개 실제 WPF 캡처와 산출물 구조·버전·SBOM·SHA-256 검증을 포함한다. 직전 개발 MSIX의 WACK 전체 판정은 PASS였고 선택 blocked-executable 검사만 `ShellExecute` 때문에 FAIL이었다. 최종 MSIX보다 보고서가 오래됐으므로 관리자 권한으로 재검사하기 전에는 최종 WACK PASS로 판정하지 않는다.
 
 ### 물리 PC 출시 게이트
 

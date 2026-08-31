@@ -45,7 +45,6 @@ public sealed class DirectTransferSession
         if (State != DirectTransferState.Offered)
             throw new InvalidOperationException("대기 중인 요청만 수락할 수 있습니다.");
         State = DirectTransferState.Accepted;
-        if (Offer.Manifest.TotalBytes == 0) State = DirectTransferState.Verifying;
     }
 
     public void Reject()

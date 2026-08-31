@@ -11,10 +11,10 @@
 | 작업 브랜치 | PASS | `codex/v1-store-release` |
 | 시작 커밋 | PASS | `e5a4ffc` |
 | 제품 버전 | PASS | `Directory.Build.props` = `1.0.0` |
-| Core 테스트 | PASS | Release 106/106 |
-| Client 테스트 | PASS | Release 181/181 |
+| Core 테스트 | PASS | Release 109/109 |
+| Client 테스트 | PASS | Release 190/190 |
 | Server 테스트 | PASS | Release 7/7 |
-| 전체 테스트 | PASS | Release 294/294 |
+| 전체 테스트 | PASS | Release 306/306 |
 | Release 빌드 | PASS | 경고 0, 오류 0 |
 
 ## 로컬 구현·검증
@@ -23,7 +23,9 @@
 | --- | --- | --- | --- |
 | 제품 버전 1.0.0 일치 | PASS | `scripts/verify-v1-release.ps1` | Portable/MSI/MSIX 검사 |
 | 한국어·영어 리소스 | PASS | Client localization tests | 키·자리표시자·ViewModel 동적 문구 |
-| UI 렌더 회귀 | PASS | `artifacts/v1-evidence/ui/` | 양 언어 × 등록·잠금·5개 탭 = 14장 |
+| UI 렌더 회귀 | PASS | `artifacts/v1-evidence/ui/` | 양 언어 × 등록·잠금·5개 탭 + 설정 하단 = 16장 |
+| 전송 경계값 | PASS | Core/Client/실제 PeerJS E2E | 0바이트 왕복, 빈 폴더·재분석 지점·100,000개 초과 목록 처리 |
+| 충돌 진단 개인정보 | PASS | CrashDiagnosticWriter/DiagnosticExportService tests | 메시지·PIN·키·전체 경로·내용 제외, 5개·64KiB 제한 |
 | Portable ZIP | PASS | `artifacts/PCBridge-Portable.zip` | 사용자 데이터·서버 파일 미포함 |
 | MSI | PASS | `artifacts/PCBridge-Setup.msi` | 사용자별 설치형 |
 | 개발 MSIX | PASS | `artifacts/PCBridge.msix` | 개발 identity, Store 제출용 identity와 구분 |
@@ -38,11 +40,21 @@
 
 WACK의 선택 blocked-executable 항목은 앱이 사용자의 명시적 동작으로 다운로드 폴더 또는 이메일 작성기를 여는 기능과 .NET/WPF 런타임 API를 탐지한 결과다. 숨은 프로그램 실행이나 파일 자동 실행 기능은 없다. 검증 스크립트는 보고서가 현재 MSIX보다 오래되면 실패하도록 고정했다.
 
+## 현재 로컬 후보 SHA-256
+
+| 산출물 | SHA-256 |
+| --- | --- |
+| `PCBridge-Portable.zip` | `43b01b0c4a792c10e7b1fa40b9c38291a3ab38f0ad69a1f287c2bd53694b94b1` |
+| `PCBridge-Setup.msi` | `55dad7bd7bd90b17befe1ec12544eff610ad990496288a3a16a5bf2c5768677d` |
+| `PCBridge.msix` | `9e86b7fcabeba1584ef3972775b3d519c07c8cd0b7e9d8ba3281a64ea039fff0` |
+| `PCBridge.sbom.cdx.json` | `3292bf25d3f795d0a6101eb1bc6ff32b1dba5dceaa30f88dbeb362471bd92fe9` |
+
 ## 실제 UI 증거
 
 - 해상도: 각 PNG 1366×900, 실제 앱 창 1045×849
 - 한국어: `setup-ko.png`, `locked-ko.png`, `send-ko.png`, `incoming-ko.png`, `transfers-ko.png`, `history-ko.png`, `settings-ko.png`
 - 영어: `setup-en.png`, `locked-en.png`, `send-en.png`, `incoming-en.png`, `transfers-en.png`, `history-en.png`, `settings-en.png`
+- 설정 하단: `settings-bottom-ko.png`, `settings-bottom-en.png`
 - 확인 범위: 헤더 아이콘, 선택 탭 4면 테두리, 보내기 좌우 그리드, 다중 PC 선택, 빈 상태, 설정 스크롤, 영문 장문과 테마 이름
 
 ## 외부 출시 차단

@@ -33,6 +33,14 @@ public sealed class AppVersionInfoTests
             AppVersionInfo.GetDisplayText(assembly, new LocalizationService("en-US")));
     }
 
+    [Fact]
+    public void Version_number_is_locale_neutral_and_removes_build_metadata()
+    {
+        var assembly = CreateAssemblyWithInformationalVersion("2.3.4+abc123");
+
+        Assert.Equal("2.3.4", AppVersionInfo.GetVersionNumber(assembly));
+    }
+
     private static Assembly CreateAssemblyWithInformationalVersion(string version)
     {
         var assembly = AssemblyBuilder.DefineDynamicAssembly(

@@ -11,7 +11,9 @@
 - [x] 최초 등록·잠금·5개 탭을 양 언어로 실제 WPF 캡처
 - [ ] 관리자 권한 WACK로 최종 MSIX를 재검사; 직전 후보의 전체 PASS와 선택 blocked-executable 결과는 기록 완료
 - [x] 개인정보처리방침·약관·OSS·지원·Store 원고·알려진 제한 작성
-- [x] 전체 자동 테스트 294개, Release 경고 0·오류 0, 비밀정보·NuGet 취약점 0건
+- [x] 안전한 충돌 로그·진단 ZIP, 데이터 삭제 절차와 Store 심사 재현 메모 작성
+- [x] 0바이트 파일 왕복, 빈 폴더·재분석 지점·100,000개 초과 목록 거절 검증
+- [x] 전체 자동 테스트 306개, Release 경고 0·오류 0, 비밀정보·NuGet 취약점 0건
 - [x] 산출물 구조·제품 버전·WACK·SHA-256 자동 검증 스크립트 추가
 - [ ] 신뢰 코드서명 인증서로 외부 배포 EXE·MSI에 Authenticode `Valid` 적용
 - [ ] Partner Center에서 제품명·Package Name·Publisher를 예약하고 제출용 MSIX 재생성

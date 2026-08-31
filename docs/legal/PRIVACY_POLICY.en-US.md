@@ -6,6 +6,6 @@ PC Bridge does not use accounts or advertising, and it does not store transferre
 
 Device keys, trusted PCs, settings, and transfer history remain in a local vault. The installed Windows app uses `%LOCALAPPDATA%\PCBridge`; the portable app uses `.pcbridge` beside the executable. Received files are stored as ordinary, unencrypted files in the download folder. The app never accepts a file automatically: the user must choose Accept or Reject for every request.
 
-The app sends no telemetry. Crash logs remain in the local `logs` folder. Users should review a log before emailing it for support. “Delete all history” removes transfer records, not downloaded files. To remove all app data, exit PC Bridge and delete the relevant `.pcbridge` or `%LOCALAPPDATA%\PCBridge` folder.
+The app sends no telemetry. Crash diagnostics remain in the local `logs` folder and are bounded to omit exception messages, PINs, private keys, complete file paths, and file contents. Settings can create a support ZIP through `Export diagnostics`; users should review it before sending. “Delete all history” removes transfer records, not downloaded files. `Reset this PC` removes this PC's identity keys, connections, settings, and history while preserving downloaded files. To remove all local app data, exit PC Bridge and delete the relevant `.pcbridge` or `%LOCALAPPDATA%\PCBridge` folder. Follow the separate data deletion guide for the complete procedure.
 
 Material changes will update the effective date and the release notes.

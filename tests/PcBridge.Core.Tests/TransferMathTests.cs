@@ -24,6 +24,19 @@ public sealed class TransferMathTests : IDisposable
     }
 
     [Fact]
+    public void RateEstimator_treats_a_zero_byte_payload_as_complete()
+    {
+        var estimator = new TransferRateEstimator(0);
+
+        estimator.AddSample(0, DateTimeOffset.UtcNow);
+
+        Assert.Equal(0, estimator.Snapshot.BytesTransferred);
+        Assert.Equal(0, estimator.Snapshot.TotalBytes);
+        Assert.Equal(100, estimator.Snapshot.Percent);
+        Assert.Equal(TimeSpan.Zero, estimator.Snapshot.Eta);
+    }
+
+    [Fact]
     public void GetAvailablePath_never_silently_overwrites_an_existing_download()
     {
         Directory.CreateDirectory(_root);

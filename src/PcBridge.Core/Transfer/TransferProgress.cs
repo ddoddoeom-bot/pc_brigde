@@ -16,15 +16,23 @@ public sealed class TransferRateEstimator
 
     public TransferRateEstimator(long totalBytes)
     {
-        if (totalBytes <= 0) throw new ArgumentOutOfRangeException(nameof(totalBytes));
+        if (totalBytes < 0) throw new ArgumentOutOfRangeException(nameof(totalBytes));
         _totalBytes = totalBytes;
-        Snapshot = new TransferProgress(0, totalBytes, 0, null, 0);
+        Snapshot = totalBytes == 0
+            ? new TransferProgress(0, 0, 0, TimeSpan.Zero, 100)
+            : new TransferProgress(0, totalBytes, 0, null, 0);
     }
 
     public TransferProgress Snapshot { get; private set; }
 
     public void AddSample(long bytesTransferred, DateTimeOffset at)
     {
+        if (_totalBytes == 0)
+        {
+            Snapshot = new TransferProgress(0, 0, 0, TimeSpan.Zero, 100);
+            return;
+        }
+
         bytesTransferred = Math.Clamp(bytesTransferred, 0, _totalBytes);
         if (_lastBytes is not null && _lastAt is not null)
         {

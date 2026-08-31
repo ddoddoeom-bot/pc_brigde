@@ -29,6 +29,21 @@ public sealed class PayloadPreparerTests : IDisposable
     }
 
     [Fact]
+    public async Task Empty_file_is_a_valid_direct_payload()
+    {
+        var paths = PortablePaths.Create(_root);
+        var source = Path.Combine(_root, "empty.txt");
+        await File.WriteAllBytesAsync(source, []);
+        var preparer = new PayloadPreparer(paths);
+
+        var payload = await preparer.PrepareAsync([source]);
+
+        Assert.Equal(0, payload.Manifest.TotalBytes);
+        Assert.Equal(Convert.ToHexString(SHA256.HashData([])), payload.Manifest.Sha256);
+        Assert.Single(payload.Manifest.Files);
+    }
+
+    [Fact]
     public async Task Multiple_files_are_placed_in_one_zip_with_a_matching_hash()
     {
         var paths = PortablePaths.Create(_root);
@@ -67,6 +82,19 @@ public sealed class PayloadPreparerTests : IDisposable
             ["강의자료.v1/1주차/문제.txt", "강의자료.v1/안내.txt"],
             archive.Entries.Select(entry => entry.FullName).Order().ToArray());
         Assert.Equal(2, payload.Manifest.Files.Count);
+    }
+
+    [Fact]
+    public async Task Empty_folder_is_rejected_and_does_not_leave_a_preparation_zip()
+    {
+        var paths = PortablePaths.Create(_root);
+        var folder = Path.Combine(_root, "빈폴더");
+        Directory.CreateDirectory(folder);
+        var preparer = new PayloadPreparer(paths);
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => preparer.PrepareAsync([folder]));
+
+        Assert.Empty(Directory.GetFiles(paths.TempDirectory, "*.zip"));
     }
 
     [Fact]

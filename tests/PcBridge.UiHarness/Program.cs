@@ -22,6 +22,7 @@ public static class Program
         var capturePath = GetOption(args, "--capture");
         var state = (GetOption(args, "--state") ?? "unlocked").ToLowerInvariant();
         var tabIndex = int.TryParse(GetOption(args, "--tab"), out var parsedTab) ? parsedTab : 0;
+        var scrollBottom = args.Contains("--scroll-bottom", StringComparer.OrdinalIgnoreCase);
         LocalizationService.Current.SetCulture(culture);
         var app = new System.Windows.Application();
         app.Resources.MergedDictionaries.Add(new System.Windows.ResourceDictionary
@@ -55,6 +56,12 @@ public static class Program
             if (tabs is not null && tabIndex >= 0 && tabIndex < tabs.Items.Count)
                 tabs.SelectedIndex = tabIndex;
             window.UpdateLayout();
+            if (scrollBottom)
+            {
+                foreach (var scrollViewer in FindVisualChildren<ScrollViewer>(window))
+                    scrollViewer.ScrollToEnd();
+                window.UpdateLayout();
+            }
             if (string.IsNullOrWhiteSpace(capturePath)) return;
             Capture(window, Path.GetFullPath(capturePath));
             window.Close();
@@ -114,6 +121,16 @@ public static class Program
             if (FindVisualChild<T>(child) is { } nested) return nested;
         }
         return null;
+    }
+
+    private static IEnumerable<T> FindVisualChildren<T>(DependencyObject parent) where T : DependencyObject
+    {
+        for (var index = 0; index < VisualTreeHelper.GetChildrenCount(parent); index++)
+        {
+            var child = VisualTreeHelper.GetChild(parent, index);
+            if (child is T match) yield return match;
+            foreach (var nested in FindVisualChildren<T>(child)) yield return nested;
+        }
     }
 
     private static void Capture(FrameworkElement window, string path)

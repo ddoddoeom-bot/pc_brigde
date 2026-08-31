@@ -1,4 +1,5 @@
 using PcBridge.Core.Contracts;
+using PcBridge.Core.P2p;
 using PcBridge.Core.Portable;
 using System.IO;
 using System.IO.Compression;
@@ -127,6 +128,8 @@ public sealed class PayloadPreparer(PortablePaths paths)
         if (selectedPaths.Count == 1 && File.Exists(selectedPaths[0]))
         {
             payloadPath = Path.GetFullPath(selectedPaths[0]);
+            if ((File.GetAttributes(payloadPath) & FileAttributes.ReparsePoint) != 0)
+                throw new InvalidDataException("바로가기 또는 심볼릭 링크 파일은 보낼 수 없습니다.");
             payloadName = Path.GetFileName(payloadPath);
             temporary = false;
             sourceBytes = new FileInfo(payloadPath).Length;
@@ -141,6 +144,10 @@ public sealed class PayloadPreparer(PortablePaths paths)
             try
             {
                 var sourceFiles = await Task.Run(() => ResolveSourceFiles(selectedPaths), ct);
+                if (sourceFiles.Count == 0)
+                {
+                    throw new InvalidDataException("선택한 폴더에 보낼 파일이 없습니다.");
+                }
                 sourceBytes = sourceFiles.Sum(file => file.Length);
                 await Task.Run(
                     () => CreateArchiveAsync(payloadPath, sourceFiles, sourceBytes, files, progress, ct),
@@ -178,9 +185,11 @@ public sealed class PayloadPreparer(PortablePaths paths)
                 sourceBytes,
                 files.Count,
                 files.Count));
+            var manifest = new TransferManifestDto(payloadName, info.Length, hash, files);
+            P2pProtocolLimits.ValidateManifest(manifest);
             return new PreparedPayload(
                 payloadPath,
-                new TransferManifestDto(payloadName, info.Length, hash, files),
+                manifest,
                 temporary);
         }
         catch
@@ -216,21 +225,43 @@ public sealed class PayloadPreparer(PortablePaths paths)
     private static List<PayloadSourceFile> ResolveSourceFiles(IReadOnlyList<string> selectedPaths)
     {
         var sourceFiles = new List<PayloadSourceFile>();
+        var enumerationOptions = new EnumerationOptions
+        {
+            RecurseSubdirectories = true,
+            IgnoreInaccessible = false,
+            ReturnSpecialDirectories = false,
+            AttributesToSkip = FileAttributes.ReparsePoint
+        };
+
+        void Add(PayloadSourceFile sourceFile)
+        {
+            if (sourceFiles.Count >= P2pProtocolLimits.MaximumManifestFiles)
+            {
+                throw new InvalidDataException(
+                    $"한 번에 보낼 수 있는 파일은 {P2pProtocolLimits.MaximumManifestFiles:N0}개까지입니다.");
+            }
+            sourceFiles.Add(sourceFile);
+        }
+
         foreach (var selected in selectedPaths)
         {
             if (File.Exists(selected))
             {
                 var info = new FileInfo(selected);
-                sourceFiles.Add(new PayloadSourceFile(info.FullName, info.Name, info.Length));
+                if ((info.Attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("바로가기 또는 심볼릭 링크 파일은 보낼 수 없습니다.");
+                Add(new PayloadSourceFile(info.FullName, info.Name, info.Length));
             }
             else if (Directory.Exists(selected))
             {
                 var root = new DirectoryInfo(selected);
-                foreach (var file in root.EnumerateFiles("*", SearchOption.AllDirectories))
+                if ((root.Attributes & FileAttributes.ReparsePoint) != 0)
+                    throw new InvalidDataException("바로가기 또는 심볼릭 링크 폴더는 보낼 수 없습니다.");
+                foreach (var file in root.EnumerateFiles("*", enumerationOptions))
                 {
                     var relative = Path.Combine(root.Name, Path.GetRelativePath(root.FullName, file.FullName))
                         .Replace('\\', '/');
-                    sourceFiles.Add(new PayloadSourceFile(file.FullName, relative, file.Length));
+                    Add(new PayloadSourceFile(file.FullName, relative, file.Length));
                 }
             }
             else
