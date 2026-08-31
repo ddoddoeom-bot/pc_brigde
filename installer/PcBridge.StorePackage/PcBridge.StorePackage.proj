@@ -1,0 +1,9 @@
+<Project Sdk="Microsoft.Build.NoTargets/3.7.56">
+  <PropertyGroup>
+    <PackageVersion Condition="'$(PackageVersion)' == ''">1.0.0</PackageVersion>
+    <OutputRoot Condition="'$(OutputRoot)' == ''">$(MSBuildThisFileDirectory)..\..\artifacts</OutputRoot>
+  </PropertyGroup>
+  <Target Name="Build">
+    <Exec Command="powershell -NoProfile -ExecutionPolicy Bypass -File &quot;$(MSBuildThisFileDirectory)..\..\scripts\publish-store.ps1&quot; -OutputRoot &quot;$(OutputRoot)&quot; -PackageName &quot;$(PackageName)&quot; -Publisher &quot;$(Publisher)&quot; -PublisherDisplayName &quot;$(PublisherDisplayName)&quot;" />
+  </Target>
+</Project>
