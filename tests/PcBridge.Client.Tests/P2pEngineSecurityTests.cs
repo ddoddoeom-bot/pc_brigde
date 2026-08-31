@@ -9,7 +9,7 @@ namespace PcBridge.Client.Tests;
 public sealed class P2pEngineSecurityTests
 {
     private const string ApprovedEngineSha256 =
-        "591F229F299217016107F1649920C99C698565F7F1A9994B1F0835297663AF4A";
+        "EA1B9038616901D6B7193B55A48276EC070FD2ADC304115A7830433CDD06C33C";
     private const string ApprovedPeerJsSha256 =
         "7604D8C31BEC4F134B0D15C2D80B1D095EA18AF005354F439F14291FCD7B4168";
 
@@ -258,7 +258,9 @@ public sealed class P2pEngineSecurityTests
 
             await left.Transport.ConnectAsync(connectionId, rightPeerId);
             var failure = await firstFailure.WaitAsync(TimeSpan.FromSeconds(20));
-            Assert.Contains("connect", failure.ErrorMessage ?? "", StringComparison.OrdinalIgnoreCase);
+            Assert.Equal(
+                "상대 PC가 아직 온라인이 아닙니다. 자동으로 다시 탐색합니다.",
+                failure.ErrorMessage);
 
             await using var right = await StaTransportHost.StartAsync(rightOptions);
             await right.Transport.RegisterPeerAsync(rightPeerId);

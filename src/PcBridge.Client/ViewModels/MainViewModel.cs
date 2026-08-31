@@ -41,6 +41,8 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     private bool _isP2pReady;
     private string _statusMessage = "포터블 앱을 준비하고 있습니다.";
     private string _errorMessage = string.Empty;
+    private Guid? _peerConnectionErrorDeviceId;
+    private string? _peerConnectionErrorMessage;
     private string _pairingCodeInput = string.Empty;
     private string _ownedSpaceNameInput = $"{Environment.MachineName} 연결 공간";
     private string _activePairingSummary = "연결 코드를 만들거나 입력하세요.";
@@ -231,7 +233,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
     public bool CanJoinPairing => IsUnlocked && _isP2pReady && PairingCodeInput.Length == 8;
     public bool HasSelectedPairing => SelectedPairing is not null;
     public string StatusMessage { get => _statusMessage; private set => SetProperty(ref _statusMessage, value); }
-    public string ErrorMessage { get => _errorMessage; private set => SetProperty(ref _errorMessage, value); }
+    public string ErrorMessage
+    {
+        get => _errorMessage;
+        private set
+        {
+            _peerConnectionErrorDeviceId = null;
+            _peerConnectionErrorMessage = null;
+            SetProperty(ref _errorMessage, value);
+        }
+    }
     public string P2pStatus { get => _p2pStatus; private set => SetProperty(ref _p2pStatus, value); }
     public string PairingCodeInput
     {
@@ -1014,7 +1025,16 @@ public sealed class MainViewModel : ObservableObject, IDisposable, IAsyncDisposa
         device?.ApplyPresence(args.State, args.ErrorMessage);
         if (args.State == PeerPresenceState.DirectConnectionFailed)
         {
-            ErrorMessage = $"{args.Peer.DisplayName}: {args.ErrorMessage}";
+            var message = $"{args.Peer.DisplayName}: {args.ErrorMessage}";
+            ErrorMessage = message;
+            _peerConnectionErrorDeviceId = args.Peer.DeviceId;
+            _peerConnectionErrorMessage = message;
+        }
+        else if (args.State == PeerPresenceState.Online &&
+                 _peerConnectionErrorDeviceId == args.Peer.DeviceId &&
+                 string.Equals(ErrorMessage, _peerConnectionErrorMessage, StringComparison.Ordinal))
+        {
+            ErrorMessage = string.Empty;
         }
     });
 

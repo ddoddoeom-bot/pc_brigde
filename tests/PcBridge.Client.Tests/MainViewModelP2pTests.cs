@@ -5,6 +5,7 @@ using PcBridge.Core.Contracts;
 using PcBridge.Core.P2p;
 using PcBridge.Core.Portable;
 using PcBridge.Core.Security;
+using System.Reflection;
 
 namespace PcBridge.Client.Tests;
 
@@ -110,6 +111,37 @@ public sealed class MainViewModelP2pTests : IDisposable
 
         Assert.False(device.IsSelected);
         Assert.Equal("오프라인", device.PresenceText);
+    }
+
+    [Fact]
+    public async Task Online_presence_clears_only_its_matching_current_connection_error()
+    {
+        using var viewModel = CreateViewModel();
+        var academyPeer = Peer();
+        var laptopPeer = Peer() with
+        {
+            DeviceId = Guid.NewGuid(),
+            DisplayName = "노트북",
+            HostName = "LAPTOP-PC"
+        };
+        viewModel.Devices.Add(new DeviceSelectionViewModel(academyPeer));
+        viewModel.Devices.Add(new DeviceSelectionViewModel(laptopPeer));
+
+        DeliverPresence(viewModel, academyPeer, PeerPresenceState.DirectConnectionFailed, "첫 연결 실패");
+        DeliverPresence(viewModel, laptopPeer, PeerPresenceState.DirectConnectionFailed, "두 번째 연결 실패");
+        DeliverPresence(viewModel, academyPeer, PeerPresenceState.Online);
+
+        Assert.Equal("노트북: 두 번째 연결 실패", viewModel.ErrorMessage);
+
+        DeliverPresence(viewModel, laptopPeer, PeerPresenceState.Online);
+
+        Assert.Empty(viewModel.ErrorMessage);
+
+        DeliverPresence(viewModel, laptopPeer, PeerPresenceState.DirectConnectionFailed, "다시 연결 실패");
+        await viewModel.CreateProfileAsync("학원 PC", "123", "123");
+        DeliverPresence(viewModel, laptopPeer, PeerPresenceState.Online);
+
+        Assert.Equal("PIN은 숫자 8자리로 입력하세요.", viewModel.ErrorMessage);
     }
 
     [Fact]
@@ -394,6 +426,23 @@ public sealed class MainViewModelP2pTests : IDisposable
     {
         var hostKey = HostKey.FromStableMachineId("test-machine-" + Guid.NewGuid().ToString("N"));
         return new MainViewModel(PortablePaths.CreateForHost(_root, hostKey), hostKey);
+    }
+
+    private static void DeliverPresence(
+        MainViewModel viewModel,
+        TrustedPeerProfile peer,
+        PeerPresenceState state,
+        string? errorMessage = null)
+    {
+        var handler = typeof(MainViewModel).GetMethod(
+            "OnPeerPresenceChanged",
+            BindingFlags.Instance | BindingFlags.NonPublic)
+            ?? throw new MissingMethodException(nameof(MainViewModel), "OnPeerPresenceChanged");
+        handler.Invoke(viewModel, [null, new PeerPresenceChangedEventArgs(
+            peer,
+            "diagnostic-connection",
+            state,
+            errorMessage)]);
     }
 
     private static Task<VaultUnlockResult> UnlockCurrentAsync(

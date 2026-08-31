@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta http-equiv="Content-Security-Policy"
-        content="default-src 'none'; script-src 'self' 'sha256-h+Fl0QkNoMVrWaJcIXOo/7H0TNQMtjeA444EMHan0PE='; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none'">
+        content="default-src 'none'; script-src 'self' 'sha256-Re08HcelvJ7GHUbSy2QB/9BSc6bzFYbjGy4srjZGkJg='; connect-src https://0.peerjs.com wss://0.peerjs.com; img-src 'none'; style-src 'none'; base-uri 'none'; form-action 'none'">
   <title>PCBridge P2P Engine</title>
 </head>
 <body>
@@ -188,14 +188,17 @@
   }
 
   function failPendingConnectionsForPeerError(ownerPeer, error) {
-    const message = error?.message || "P2P 연결 오류가 발생했습니다.";
+    const rawMessage = error?.message || "P2P 연결 오류가 발생했습니다.";
     const pending = Array.from(connections.entries()).filter(([, entry]) =>
       entry.ownerPeer === ownerPeer && !entry.directValidated);
     let targets = pending.filter(([, entry]) =>
-      message.includes(String(entry.connection.peer || "")));
+      rawMessage.includes(String(entry.connection.peer || "")));
     if (targets.length === 0 && error?.type === "peer-unavailable" && pending.length === 1) {
       targets = pending;
     }
+    const message = error?.type === "peer-unavailable"
+      ? "상대 PC가 아직 온라인이 아닙니다. 자동으로 다시 탐색합니다."
+      : rawMessage;
     targets.forEach(([connectionId, entry]) =>
       failConnection(connectionId, entry, message));
     return targets.length > 0;

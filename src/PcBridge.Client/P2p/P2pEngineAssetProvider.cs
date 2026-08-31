@@ -14,7 +14,7 @@ public static class P2pEngineAssetProvider
         throwOnInvalidBytes: true);
     private const string EngineResourceName = "PcBridge.Client.P2pAssets.engine.html";
     private const string PeerJsResourceName = "PcBridge.Client.P2pAssets.peerjs.min.js";
-    private const string EngineSha256 = "591F229F299217016107F1649920C99C698565F7F1A9994B1F0835297663AF4A";
+    private const string EngineSha256 = "EA1B9038616901D6B7193B55A48276EC070FD2ADC304115A7830433CDD06C33C";
     private const string PeerJsSha256 = "7604D8C31BEC4F134B0D15C2D80B1D095EA18AF005354F439F14291FCD7B4168";
 
     public static async Task<P2pEngineAssets> PrepareAsync(

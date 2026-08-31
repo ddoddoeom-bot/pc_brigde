@@ -2,6 +2,26 @@
 
 이 파일은 다음 작업을 시작할 때 위에서 아래 순서대로 실행하는 짧은 체크리스트다. 구현 세부 코드와 테스트 명령은 `docs/superpowers/plans/2026-08-24-pc-bridge-stabilization-ux.md`를 따른다.
 
+## v0.9 온라인 복구 후 과거 오류 정리
+
+- [x] 상대 PC의 일시적 연결 실패 후 같은 PC가 온라인이 되면 해당 연결 오류만 제거
+- [x] 다른 PC의 연결 오류와 PIN·파일 등 현재 작업 오류는 온라인 이벤트로 지우지 않음
+- [x] PeerJS `Could not connect to peer` 원문을 `상대 PC가 아직 온라인이 아닙니다. 자동으로 다시 탐색합니다.`로 변경
+- [x] 내장 P2P 엔진 CSP 및 승인 SHA-256 갱신
+- [x] 수정 전 실패·수정 후 통과하는 UI 상태·실제 PeerJS 회귀 테스트 추가
+- [x] Core 101 + Client 158 + Server 7 = 전체 266개 자동 테스트 통과
+- [x] Release 빌드 경고 0개·오류 0개
+- [x] 앱 v0.9.0·MSI 호환 버전 1.9.0 생성, ZIP 금지 항목 0개
+- [ ] 학원 PC와 노트북을 모두 v0.9로 교체하고 실패→온라인 전환 시 하단 오류가 사라지는지 확인
+
+v0.9 기능 QA 산출물:
+
+- 포터블 EXE SHA-256 `21F45D9C7B85FC4EC84E0E6493C86EDE45AE744877F006C330846924920DAE7C`
+- 포터블 ZIP SHA-256 `5EEA0078974A6214C6944BC865E8912158F37EDFF25CF00CD86FC9C041706BBA`
+- 설치형 EXE SHA-256 `31BE6C29152FD8405FBB56A09D1508C364D349143B70A44201AA12F6975CD13C`
+- MSI SHA-256 `7B2B8BDAF4835FA5BCCF815871C0A28B90AEB4ABADEFCC91DE0DBD037386D9C6`
+- EXE·MSI Authenticode `NotSigned`: 신뢰 코드서명 인증서가 없어 기능 QA용이며 공식 외부 배포본이 아님
+
 ## v0.8 채널 결합 보안 보완
 
 - [x] WebRTC 로컬·원격 SHA-256 DTLS 인증서 지문 추출 및 전송 계층 전달
