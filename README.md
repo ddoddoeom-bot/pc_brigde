@@ -109,6 +109,21 @@ v0.8부터 온라인 판정과 최초 페어링은 실제 WebRTC DTLS 인증서 
 
 백신이나 SmartScreen은 코드 서명이 없는 개인용 실행 파일을 경고할 수 있습니다. 공식 배포에는 신뢰된 RSA 코드 서명 인증서와 타임스탬프를 적용해야 하며, 서명하지 않은 로컬 개발 빌드는 출처와 SHA-256을 직접 확인하세요. `-RequireTrustedSignature`를 사용하면 인증서가 없을 때 버전 증가나 게시가 시작되기 전에 실패합니다.
 
+## Code signing policy
+
+Free code signing provided by SignPath.io, certificate by SignPath Foundation.
+
+- Committers and reviewers: [@ddoddoeom-bot](https://github.com/ddoddoeom-bot)
+- Approvers: [@ddoddoeom-bot](https://github.com/ddoddoeom-bot) — single-maintainer project; every release signing request is approved manually by the maintainer.
+- Release binaries are built from the `main` branch of this repository by GitHub Actions on GitHub-hosted runners (`.github/workflows/`). Only those automated builds are submitted for signing.
+- License: [MIT](LICENSE)
+- Privacy policy: [PRIVACY.md](PRIVACY.md)
+
+### 코드 서명 정책
+
+무료 코드 서명은 SignPath.io가 제공하며, 인증서는 SignPath Foundation이 발급합니다.
+릴리스 실행 파일은 이 저장소의 `main` 브랜치를 GitHub Actions(GitHub 호스팅 러너)에서 빌드한 결과물만 서명 대상으로 제출하며, 서명 요청마다 저장소 관리자가 직접 승인합니다.
+
 ## 개발자용 빌드
 
 .NET 8 SDK가 설치된 Windows x64 환경에서 실행합니다.
